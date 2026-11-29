@@ -22,7 +22,7 @@ Japanese: [ja/](ja/)
 
 [skill/crz.md](skill/crz/skills/crz/SKILL.md) — Astro implementation skill. Self-contained. Pass to an AI agent during development.
 
-[skill/sieve.md](skill/sieve/skills/sieve/SKILL.md) — CSS implementation skill. Companion to crz.md. Pass alongside crz.md when the task involves styling.
+[skill/sieve.md](skill/crz/skills/sieve/SKILL.md) — CSS implementation skill. Companion to crz.md. Pass alongside crz.md when the task involves styling.
 
 [architecture.md](architecture.md) — Design principles behind the skill's rules. Add as context when reviewing AI-generated code or resolving edge cases.
 
@@ -36,35 +36,32 @@ Japanese: [ja/](ja/)
 
 ### Claude Code (plugin)
 
-This repository is a Claude Code plugin marketplace. Add it, then install crz and, for styling tasks, sieve:
+This repository is a Claude Code plugin marketplace. Add it, then install the crz plugin, which contains both skills, crz and sieve:
 
 ```bash
 claude plugin marketplace add koji-1009/crumple-zone-architecture
 claude plugin install crz@crumple-zone-architecture
-claude plugin install sieve@crumple-zone-architecture
 ```
 
-Plugins install at user scope by default; pass `--scope project` or `--scope local` to change it. The skills are invoked as `/crz:crz` and `/sieve:sieve`.
+Plugins install at user scope by default; pass `--scope project` or `--scope local` to change it. The skills are invoked as `/crz:crz` and `/crz:sieve`.
 
 Auto-update is off by default for third-party marketplaces. Enable it under `/plugin` → Marketplaces, or update manually:
 
 ```bash
 claude plugin marketplace update crumple-zone-architecture
 claude plugin update crz@crumple-zone-architecture
-claude plugin update sieve@crumple-zone-architecture
 ```
 
 ### Codex (plugin)
 
-Codex reads the same marketplace. Add it, then install crz and, for styling tasks, sieve:
+Codex reads the same marketplace. Add it, then install the crz plugin:
 
 ```bash
 codex plugin marketplace add koji-1009/crumple-zone-architecture
 codex plugin add crz@crumple-zone-architecture
-codex plugin add sieve@crumple-zone-architecture
 ```
 
-For Claude Code and Codex, the skills load automatically when the task matches their frontmatter description — crz for Astro implementation, sieve for styling. In Claude Code, `/crz:crz` and `/sieve:sieve` invoke them explicitly, which remains the deterministic path. Forgetting to invoke a command is a silent failure; automatic loading turns it into recovery. Each skill has one file, `skill/<name>/skills/<name>/SKILL.md`, packaged as a plugin that Claude Code and Codex both read; `skill/crz.md` and `skill/sieve.md` are symlinks to it.
+For Claude Code and Codex, the skills load automatically when the task matches their frontmatter description — crz for Astro implementation, sieve for styling. In Claude Code, `/crz:crz` and `/crz:sieve` invoke them explicitly, which remains the deterministic path. Forgetting to invoke a command is a silent failure; automatic loading turns it into recovery. Each skill has one file, `skill/crz/skills/<name>/SKILL.md`, packaged in the crz plugin that Claude Code and Codex both read; `skill/crz.md` and `skill/sieve.md` are symlinks to them.
 
 ## License
 
