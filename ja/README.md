@@ -22,7 +22,7 @@
 
 [skill/crz.md](../skill/crz/skills/crz/SKILL.md) — Astro 実装スキル。自己完結。開発時にAIエージェントに渡す。
 
-[skill/sieve.md](../skill/sieve/skills/sieve/SKILL.md) — CSS 実装スキル。crz.md のコンパニオン。スタイリングを扱うタスクでは crz.md と併せて渡す。
+[skill/sieve.md](../skill/crz/skills/sieve/SKILL.md) — CSS 実装スキル。crz.md のコンパニオン。スタイリングを扱うタスクでは crz.md と併せて渡す。
 
 [architecture.md](architecture.md) — スキルのルールの背景にある設計原則。AIが生成したコードのレビューや、判断に迷うケースで追加コンテキストとして使う。
 
@@ -36,35 +36,32 @@
 
 ### Claude Code（プラグイン）
 
-このリポジトリは Claude Code のプラグインマーケットプレイスである。追加したうえで crz と、スタイリングを扱う場合は sieve をインストールする:
+このリポジトリは Claude Code のプラグインマーケットプレイスである。追加したうえで、crz と sieve の両スキルを含む crz プラグインをインストールする:
 
 ```bash
 claude plugin marketplace add koji-1009/crumple-zone-architecture
 claude plugin install crz@crumple-zone-architecture
-claude plugin install sieve@crumple-zone-architecture
 ```
 
-既定ではユーザースコープにインストールされる。`--scope project` または `--scope local` で変更できる。スキルは `/crz:crz` と `/sieve:sieve` で呼び出す。
+既定ではユーザースコープにインストールされる。`--scope project` または `--scope local` で変更できる。スキルは `/crz:crz` と `/crz:sieve` で呼び出す。
 
 サードパーティのマーケットプレイスは自動更新が既定で無効である。`/plugin` → Marketplaces で有効にするか、手動で更新する:
 
 ```bash
 claude plugin marketplace update crumple-zone-architecture
 claude plugin update crz@crumple-zone-architecture
-claude plugin update sieve@crumple-zone-architecture
 ```
 
 ### Codex（プラグイン）
 
-Codex も同じマーケットプレイスを読む。追加したうえで crz と、スタイリングを扱う場合は sieve をインストールする:
+Codex も同じマーケットプレイスを読む。追加したうえで crz プラグインをインストールする:
 
 ```bash
 codex plugin marketplace add koji-1009/crumple-zone-architecture
 codex plugin add crz@crumple-zone-architecture
-codex plugin add sieve@crumple-zone-architecture
 ```
 
-Claude Code と Codex では、タスクが frontmatter の description に合致すると自動でロードされる — crz は Astro 実装、sieve はスタイリングで。Claude Code では `/crz:crz` と `/sieve:sieve` による明示的な呼び出しも引き続き使える — こちらが決定論的な経路である。コマンドの打ち忘れはサイレント故障だが、自動ロードがそれを回復に変える。スキルの実体は `skill/<name>/skills/<name>/SKILL.md` の1ファイルのみで、Claude Code と Codex が共通で読むプラグインとして配置している。`skill/crz.md` / `skill/sieve.md` はそこへのシンボリックリンクである。
+Claude Code と Codex では、タスクが frontmatter の description に合致すると自動でロードされる — crz は Astro 実装、sieve はスタイリングで。Claude Code では `/crz:crz` と `/crz:sieve` による明示的な呼び出しも引き続き使える — こちらが決定論的な経路である。コマンドの打ち忘れはサイレント故障だが、自動ロードがそれを回復に変える。各スキルの実体は `skill/crz/skills/<name>/SKILL.md` の1ファイルのみで、Claude Code と Codex が共通で読む crz プラグインにまとめて配置している。`skill/crz.md` / `skill/sieve.md` はそこへのシンボリックリンクである。
 
 ## License
 

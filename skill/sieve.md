@@ -1,1 +1,1 @@
-sieve/skills/sieve/SKILL.md
+crz/skills/sieve/SKILL.md
