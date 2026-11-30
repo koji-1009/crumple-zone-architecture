@@ -17,8 +17,8 @@ This file holds the rules every styling task needs. Each file below holds the de
 
 | File                                                       | Read before                                                                               |
 | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| [references/css-modules.md](references/css-modules.md)     | Writing styles in a CSS Modules project                                                   |
-| [references/tailwind.md](references/tailwind.md)           | Setting up Tailwind or writing styles in a Tailwind project; adopting a UI library        |
+| [references/css-modules.md](references/css-modules.md)     | Writing styles or defining or changing tokens in a CSS Modules project                    |
+| [references/tailwind.md](references/tailwind.md)           | Setting up Tailwind, or writing styles or defining or changing tokens in a Tailwind project; adopting a UI library |
 | [references/dark-mode-toggle.md](references/dark-mode-toggle.md) | Adding a manual theme toggle; changing the theme cookie, the layout that reads it, `pages/theme.astro`, `ThemeToggle.astro`, or where the toggle is placed; in a project with a toggle, adding a layout, adding a form page under a layout that carries the toggle, or adding or changing a token that has a dark value; setting CSS Custom Property values from JS for a theme preview |
 
 ## Principle
@@ -38,7 +38,7 @@ If JS breaks, styling must survive.
 
 * CSS-in-JS (styled-components, Emotion, etc.) — JS runtime failure removes all styles. Styling must not depend on JS execution
 * Astro scoped `<style>` — only applies to `.astro` templates. Styles do not penetrate into islands (React, Vue, Svelte). Projects with islands cannot use scoped styles as their sole styling method, and mixing with another method violates the single-method rule. Use CSS Modules or Tailwind instead
-* `@apply` — extracts utility classes back into CSS, a round trip that solves nothing. In Tailwind v4, `@theme` values are CSS Custom Properties; use `var()` directly in custom CSS, or extract repeated patterns into Astro components. `@apply` is an unnecessary indirection layer that creates shared style definitions — changing one definition affects all referencing components
+* `@apply` (Tailwind) — use `var()` or an Astro component instead; the reason is in [references/tailwind.md](references/tailwind.md)
 * Mixing methods — use one styling method per project. CSS Modules and Tailwind in the same project creates ambiguity for both humans and AI agents. Choose one and commit
 
 ## Design Tokens
@@ -46,63 +46,6 @@ If JS breaks, styling must survive.
 All design tokens are expressed as CSS Custom Properties. This is the universal foundation regardless of implementation method.
 
 Semantic tokens are recommended. They carry design intent (`--color-primary`, `--color-foreground-muted`) and make components self-documenting. Primitive tokens (`--blue-600`, `--gray-200`) are permitted when a design system provides only primitives, or when project scale does not justify the semantic layer.
-
-For Tailwind v4 projects, tokens are defined via `@theme` in the CSS entry point. Values declared in `@theme` are compiled to `:root` CSS Custom Properties and simultaneously generate utility classes. The entry point serves as both the Tailwind import and the token definition:
-
-```css
-/* src/styles/app.css — Tailwind entry point + token definition */
-@import "tailwindcss";
-
-@theme {
-  /* Color — semantic */
-  --color-primary: #2563eb;
-  --color-primary-hover: #1d4ed8;
-  --color-surface: #ffffff;
-  --color-foreground: #111827;
-  --color-foreground-muted: #6b7280;
-  --color-border: #e5e7eb;
-  --color-error: #dc2626;
-
-  /* Typography */
-  --font-sans: system-ui, sans-serif;
-  --font-mono: ui-monospace, monospace;
-  --text-sm: 0.875rem;
-  --text-base: 1rem;
-  --text-lg: 1.125rem;
-  --text-xl: 1.25rem;
-
-  /* Spacing */
-  --spacing: 0.25rem;
-
-  /* Shape */
-  --radius-sm: 0.25rem;
-  --radius-md: 0.375rem;
-  --radius-lg: 0.5rem;
-
-  /* Shadow */
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
-  --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.1);
-}
-```
-
-For non-Tailwind projects, define tokens as plain CSS Custom Properties. Note: Tailwind v4 uses a single `--spacing` base value and calculates sizes (`p-4` = `calc(var(--spacing) * 4)`). Non-Tailwind projects define each size explicitly (`--spacing-4: 1rem`):
-
-```css
-/* src/styles/tokens.css */
-:root {
-  --color-primary: #2563eb;
-  --color-surface: #ffffff;
-  --color-foreground: #111827;
-  --color-foreground-muted: #6b7280;
-  --color-border: #e5e7eb;
-  --font-sans: system-ui, sans-serif;
-  --text-sm: 0.875rem;
-  --text-lg: 1.125rem;
-  --spacing-4: 1rem;
-  --radius-md: 0.375rem;
-  --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.1);
-}
-```
 
 Token source is outside this skill's scope. Whether tokens come from Figma MCP, Style Dictionary, Tokens Studio, or manual definition is a toolchain decision.
 
@@ -118,21 +61,12 @@ Are design tokens provided as CSS files, JSON/YAML, or Figma tokens?
 
 When using a Tailwind v4-compatible UI library (shadcn/ui, etc.), follow the Tailwind pattern ([references/tailwind.md](references/tailwind.md)) with the library's theme mechanism.
 
-### Method Characteristics
-
-| Method                         | Token integration    | Scoping              | When to choose                            |
-| ------------------------------ | -------------------- | -------------------- | ----------------------------------------- |
-| CSS Modules + CSS Custom Props | Direct `var()` usage | File-scoped (module) | Design tokens provided by designer/system |
-| Tailwind                       | `@theme` / CSS       | Utility classes      | Default. No external token source         |
-
 ### Apply the Method
 
 Before writing styles, read the chosen method's file: [references/css-modules.md](references/css-modules.md) or [references/tailwind.md](references/tailwind.md). These rules apply:
 
 * `.astro` files and islands use the same method the same way — a component's styles never depend on which kind it is
 * State-dependent styles (hover, focus, disabled) use CSS pseudo-classes, not JS
-* CSS Modules: every visual value references a token, and a token not yet defined is written as the direct value — never an invented token name
-* Tailwind: tokens live in `@theme`, and repeated class combinations become Astro components — not `@apply`
 
 ## Dark Mode
 
@@ -154,7 +88,7 @@ Browser-native (default):
 }
 ```
 
-Manual toggle (when required by application): the preference is a cookie, the server reads it and renders the matching token set, and the toggle is a form that posts to its own on-demand page — no client-side JS. A layout that reads the cookie makes every page using it request-dependent: those pages render on demand and stay out of shared caches (crz: Rendering Mode), even when their own code reads no cookie. A prerendered page uses a layout that does not read the cookie, follows `prefers-color-scheme` only, and carries no toggle. A toggle replaces the browser-native block above with three blocks: the light value goes in the first, and the dark value in both the `[data-theme="dark"]` block and the `prefers-color-scheme` block. Read [references/dark-mode-toggle.md](references/dark-mode-toggle.md) before adding a toggle, and, in a project that has one, before adding a layout, a form page under a layout that carries the toggle, or a token with a dark value.
+Manual toggle (when required by application): a layout that reads the theme cookie makes every page using it request-dependent: those pages render on demand and stay out of shared caches (crz: Rendering Mode), even when their own code reads no cookie. A prerendered page uses a layout that does not read the cookie, follows `prefers-color-scheme` only, and carries no toggle.
 
 Rules:
 
@@ -186,3 +120,7 @@ src/
         Component.module.css  — Co-located (CSS Modules projects only)
   components/ui/             — UI library components (UI library projects only)
 ```
+
+## Reference Check
+
+Before finalizing a styling change, go through every row of the References table. For each row the change meets, confirm the file was read and the change follows it. A row met but not read is a finding, even when the code works.
