@@ -1,1 +1,0 @@
-crz/skills/crz/SKILL.md

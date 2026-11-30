@@ -9,7 +9,7 @@
 * 不具合の低減 — クライアント状態を構造的に最小化する。状態が少なければ壊れる箇所も少ない
 * 標準でセキュア — ルールに従って実装するだけで、セキュアな構成になる
 * メンテナンス性 — フロントエンドは必要に応じて作り直せる薄さを保つ
-* AIエージェント互換 — スキルファイルがAIに一貫した実装基準を与える
+* AIエージェント互換 — スキルがAIに一貫した実装基準を与える
 
 原則:
 
@@ -20,9 +20,9 @@
 
 ## ドキュメント
 
-[skill/crz.md](../skill/crz/skills/crz/SKILL.md) — Astro 実装スキル。自己完結。開発時にAIエージェントに渡す。
+[skill/crz/skills/crz/](../skill/crz/skills/crz/SKILL.md) — Astro 実装スキル。`SKILL.md` にはすべてのタスクで必要なルールを置き、`references/` には特定の機能（キャッシュ、middleware、遷移後メッセージなど）の詳細を置く。各ファイルは `SKILL.md` が示す条件に当てはまるときに読まれる。開発時にディレクトリごとAIエージェントに渡す。
 
-[skill/sieve.md](../skill/crz/skills/sieve/SKILL.md) — CSS 実装スキル。crz.md のコンパニオン。スタイリングを扱うタスクでは crz.md と併せて渡す。
+[skill/crz/skills/sieve/](../skill/crz/skills/sieve/SKILL.md) — CSS 実装スキル。crz のコンパニオン。構成は同じで、`SKILL.md` と、スタイリング方式ごと・手動ダークモード切替用の `references/` からなる。スタイリングを扱うタスクでは crz と併せて渡す。
 
 [architecture.md](architecture.md) — スキルのルールの背景にある設計原則。AIが生成したコードのレビューや、判断に迷うケースで追加コンテキストとして使う。
 
@@ -61,7 +61,7 @@ codex plugin marketplace add koji-1009/crumple-zone-architecture
 codex plugin add crz@crumple-zone-architecture
 ```
 
-Claude Code と Codex では、タスクが frontmatter の description に合致すると自動でロードされる — crz は Astro 実装、sieve はスタイリングで。Claude Code では `/crz:crz` と `/crz:sieve` による明示的な呼び出しも引き続き使える — こちらが決定論的な経路である。コマンドの打ち忘れはサイレント故障だが、自動ロードがそれを回復に変える。各スキルの実体は `skill/crz/skills/<name>/SKILL.md` の1ファイルのみで、Claude Code と Codex が共通で読む crz プラグインにまとめて配置している。`skill/crz.md` / `skill/sieve.md` はそこへのシンボリックリンクである。
+Claude Code と Codex では、タスクが frontmatter の description に合致すると自動でロードされる — crz は Astro 実装、sieve はスタイリングで。Claude Code では `/crz:crz` と `/crz:sieve` による明示的な呼び出しも引き続き使える — こちらが決定論的な経路である。コマンドの打ち忘れはサイレント故障だが、自動ロードがそれを回復に変える。各スキルは `skill/crz/skills/<name>/` の1ディレクトリで、Claude Code と Codex が共通で読む crz プラグインにまとめて配置している。`SKILL.md` はスキルの使用時にロードされ、`references/` 以下のファイルは `SKILL.md` が示す条件にタスクが当てはまったときにだけロードされる。
 
 ## License
 
