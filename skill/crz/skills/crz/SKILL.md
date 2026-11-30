@@ -409,8 +409,6 @@ Forbidden:
 * Auth tokens or API keys as island props
 * Auth data via `document.cookie`
 
-Browser-native APIs (Geolocation, Chrome AI, Web Speech) belong to the HTML/Browser API layer. Browser choice is the user's responsibility.
-
 Middleware (`src/middleware.ts`, on-demand projects) is two policies in sequence:
 
 * Cache policy — every on-demand response that set no `Cache-Control` gets `private, no-store`, and a signed-in response or any response other than 200 is opted out of Astro's route cache
@@ -422,7 +420,7 @@ Both allowlists are compared exactly with what Astro resolved (`context.routePat
 
 ## Navigation
 
-Do not add `<ClientRouter />` — it converts the MPA into an SPA at runtime, reintroducing the client-side routing layer this architecture minimizes.
+Do not add `<ClientRouter />` — it converts the MPA into an SPA at runtime, reintroducing the client-side routing layer this architecture minimizes. Whether to animate the change between pages is the project's decision, not this skill's: do not add one unasked. A project that wants it uses the browser's cross-document view transitions (`@view-transition { navigation: auto; }`), not `<ClientRouter />`.
 
 Build every target written as a literal path from the site root from `import.meta.env.BASE_URL`, whatever `base` is today: `` `${import.meta.env.BASE_URL.replace(/\/$/, "")}/login` ``, and `import.meta.env.BASE_URL` itself for the root. The examples in this skill write root paths (`/login`, `Astro.redirect("/items")`) for brevity, which holds only while `base` is `/`, and a hard-coded root target can pass in production and break only behind a proxy or in dev. The target ends in `/` where Astro's own paths do — under `trailingSlash: "always"`, or `"ignore"` with `build.format: "directory"` — except one that names a file (`/rss.xml`). A path taken from `Astro.url`, `context.url`, or `getActionPath()` already carries `base` and is used as is, and targets that keep the current page's path stay as they are (a form without `action`, `action="?"`, `action={actions.createItem}`, an island's `actions.*()` call).
 
