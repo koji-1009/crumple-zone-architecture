@@ -82,6 +82,7 @@ This replaces the browser-native block. Without a saved choice there is no `data
 
 Rules:
 
+* Every token with a dark value is written three times: the light value in the first block, and the dark value in both the `[data-theme="dark"]` block and the `prefers-color-scheme` block
 * A layout that reads the cookie makes every page using it request-dependent: those pages must render on demand and stay out of shared caches (crz: Rendering Mode). A prerendered page is built without cookies, so it uses a layout that does not read the cookie, follows `prefers-color-scheme` only, and carries no toggle — it could not show the saved choice
 * The server cannot see the OS preference, so the toggle offers every choice — Light, Dark, and System, which deletes the cookie and returns to `prefers-color-scheme` — and marks the saved one with `aria-pressed`. A single button flipping the saved value would offer "Dark" on a page already dark by OS preference
 * The toggle posts to its own page, never to the current one: a POST there would run that page's own POST branch, and the response would be the page itself, which a reload resubmits. The redirect back keeps the page's path and query, but it is a reload: anything typed and not submitted is lost, so the toggle does not sit beside a form in progress. With auth required, `/theme` is a public route if signed-out visitors can use the toggle

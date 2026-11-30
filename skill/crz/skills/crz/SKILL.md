@@ -148,7 +148,7 @@ When to use `server:defer`:
 
 Fallback design: if the Server Island fails, the fallback remains silently — no error UI, no retry. Design the fallback as content meaningful on its own, not just a loading indicator.
 
-A Server Island is its own entry point, requested separately from the page by anyone holding its URL; middleware does not redirect it (see Security Boundary). An island that renders non-public data checks `Astro.locals.user`, and authorization for its props, itself, and renders the signed-out state otherwise — a sign-in link in an app bar, or nothing. Encrypted props are tamper-proof, not access control.
+A Server Island is its own entry point, requested separately from the page by anyone holding its URL; the middleware's island branch passes it through without the auth redirect (see Security Boundary). An island that renders non-public data checks `Astro.locals.user`, and authorization for its props, itself, and renders the signed-out state otherwise — a sign-in link in an app bar, or nothing. Encrypted props are tamper-proof, not access control.
 
 Per-user parts of a layout — an app bar showing the signed-in user — are one `.astro` component that reads `Astro.locals.user`, and the caller decides how it renders. The layout for auth-gated pages renders it directly: those pages are on-demand and private. The layout for prerendered or CDN-cacheable pages renders it with `server:defer`, so the page HTML depends on no user and only the island request is per-user. A form in such a component posts to an explicit on-demand URL (`<form method="POST" action="/logout">`, handled by `pages/logout.astro` with PRG), never to the current page, which may be a static file.
 
@@ -380,7 +380,7 @@ View/Wrapper separation — when an island calls Actions, separate View from int
 
 The wrapper is the crumple zone between UI and server actions. View changes and action logic changes stay independent. Split when the View has enough complexity that framework integration (astro:actions, state management) should not live alongside rendering logic. A single-action button does not need separation.
 
-`pages/api/` is only for external consumers (webhook receivers, SSE/streaming) — not for mutations initiated by the client. Client-initiated mutations — including file uploads — use Actions (`accept: "form"` handles FormData with files) with processing logic in `features/*/data/`.
+`pages/api/` is only for external consumers (webhook receivers, SSE/streaming) — not for mutations initiated by the client. Client-initiated mutations that take user input — including file uploads — use Actions (`accept: "form"` handles FormData with files) with processing logic in `features/*/data/`.
 
 ## Security Boundary
 
