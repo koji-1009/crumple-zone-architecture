@@ -21,6 +21,7 @@ This file holds the rules every task needs. The details below apply only when a 
 | [references/post-navigation-messages.md](references/post-navigation-messages.md) | Adding a post-navigation message; writing an Action or POST branch that calls `setFlash`; changing `src/flash.ts`, the middleware's flash handling, or how a layout renders the message; in a project with post-navigation messages, adding a layout |
 | [references/middleware.md](references/middleware.md)                    | Creating or changing `src/middleware.ts` or `src/fetch.ts`; adding authentication; in a project with authentication, adding a route `isPublicRoute` must list (see Security Boundary, Middleware) or an Action callable without a session; adding the project's first on-demand page, Action, API route, or Server Island |
 | [references/base-path.md](references/base-path.md)                      | Setting or changing `base`, `trailingSlash`, or `build.format`; comparing `context.url.pathname` with a path                                                                                                               |
+| [references/testing.md](references/testing.md)                          | Writing or changing a test; deciding what a change is tested with                                                                                                                                                           |
 
 ## Rendering Mode
 
@@ -31,7 +32,7 @@ Decide per page, by one test: does the output depend on the request?
 
 Never prerender a request-dependent page, and never rebuild the request-dependence on the client (an island or script that reads the query string or fetches per-user data). A `server:defer` component is tested on its own: it always renders on demand, so a prerendered page may hold one.
 
-A shared cache (CDN) may hold a response only when its output depends on nothing in the request but the URL: a prerendered page, or an on-demand page that reads no cookie, session, or header. Per-user parts of the page move into a Server Island (see Component Decisions, Server Islands). Every on-demand response, a Server Island's included, is `Cache-Control: private, no-store` by default — a default the middleware sets (see Security Boundary, Middleware). Astro's route cache (`Astro.cache.set()`, `routeRules`) is a second opt-in under the same test; a hit there is served before middleware runs, so it never covers an auth-gated route or a per-user island, and a `routeRules` key can match a route added later. Before opting a response into either cache, and for the changes its row lists in a project that has one, read [references/caching.md](references/caching.md).
+A shared cache (CDN) may hold a response only when its output depends on nothing in the request but the URL: a prerendered page, or an on-demand page that reads no cookie, session, or header. Every on-demand response, a Server Island's included, is `Cache-Control: private, no-store` by default — a default the middleware sets. Astro's route cache (`Astro.cache.set()`, `routeRules`) is a second opt-in under the same test; a hit there is served before middleware runs, so it never covers an auth-gated route or a per-user island.
 
 In this document "server" means wherever frontmatter runs — the build for a prerendered page, the request for an on-demand one. Everything that names cookies, sessions, POST, PRG, form Actions, auth, or query params applies to on-demand pages only.
 
@@ -64,7 +65,7 @@ When concerns conflict, choose in this order:
 
 Rule: always ask "what happens if this breaks?" and implement in the lowest-numbered layer that accomplishes the task.
 
-HTML output notes (Astro 7): unclosed tags are build errors. Invalid nesting (e.g., `<div>` inside `<p>`) is passed through as-is — the browser's error recovery restructures the DOM, so the rendered DOM diverges from the source. Author structurally valid HTML; the compiler does not correct it. Whitespace follows JSX rules by default (`compressHTML: 'jsx'`): whitespace within a single line is preserved (a space between two inline elements on the same line survives), while whitespace and line breaks around elements are removed. The one trap: inline elements separated by a line break lose their spacing — keep spaced inline elements on the same line, or write the space explicitly.
+HTML output notes (Astro 7): unclosed tags are build errors. Invalid nesting (`<div>` inside `<p>`) passes through uncorrected, and the browser's error recovery then restructures the DOM away from the source — author structurally valid HTML. Whitespace follows JSX rules (`compressHTML: 'jsx'`): spaces within a line survive, but a line break between inline elements removes their spacing — keep spaced inline elements on one line, or write the space explicitly.
 
 Islands in layers 3-4 should be wrapped in each framework's error boundary mechanism. If the island crashes, display a fallback UI instead of a blank space. This structurally enforces the isolation guarantee — the rest of the page remains intact.
 
@@ -147,11 +148,9 @@ When to use `server:defer`:
 
 Fallback design: if the Server Island fails, the fallback remains silently — no error UI, no retry. Design the fallback as content meaningful on its own, not just a loading indicator.
 
-A Server Island is its own entry point, requested separately from the page, and anyone holding its URL can request it. Middleware lets it through without the auth redirect (see Security Boundary) — once it has the island branch; before the project's first Server Island, read [references/middleware.md](references/middleware.md). An island that renders non-public data checks `Astro.locals.user`, and authorization for its props, itself, and renders the signed-out state otherwise — a sign-in link in an app bar, or nothing. Encrypted props are tamper-proof, not access control.
+A Server Island is its own entry point, requested separately from the page by anyone holding its URL; middleware does not redirect it (see Security Boundary). An island that renders non-public data checks `Astro.locals.user`, and authorization for its props, itself, and renders the signed-out state otherwise — a sign-in link in an app bar, or nothing. Encrypted props are tamper-proof, not access control.
 
 Per-user parts of a layout — an app bar showing the signed-in user — are one `.astro` component that reads `Astro.locals.user`, and the caller decides how it renders. The layout for auth-gated pages renders it directly: those pages are on-demand and private. The layout for prerendered or CDN-cacheable pages renders it with `server:defer`, so the page HTML depends on no user and only the island request is per-user. A form in such a component posts to an explicit on-demand URL (`<form method="POST" action="/logout">`, handled by `pages/logout.astro` with PRG), never to the current page, which may be a static file.
-
-Island responses are private by default, like every on-demand response; an island opts into sharing only when its output depends on nothing but its props ([references/caching.md](references/caching.md)).
 
 Decision test:
 
@@ -205,15 +204,14 @@ Built-in commands: `show-modal`, `close`, `request-close` (fires a preventable `
 Rules:
 
 * Always write `type="button"` on a command button. Inside a `<form>` it is required: with the default type the browser returns from the button's activation behavior before it ever reads `commandfor`, so the command never runs and nothing is reported. Outside a form it costs nothing and keeps one rule
-* Failures are silent by design. A `commandfor` naming no element, a command value that is neither built-in nor `--`-prefixed, and a dialog command aimed at something that is not a `<dialog>` all do nothing — no error, no event. IDs are derived from props here, so a bad interpolation fails this way
+* Failures are silent by design. A `commandfor` naming no element, a command value that is neither built-in nor `--`-prefixed, and a dialog command aimed at something that is not a `<dialog>` all do nothing — no error, no event
 * Do not open a dialog from a script when a button opens it. `dialog.showModal()` behind a click listener is the SPA-era form: it rebuilds in JS what the button already declares, and it stays inert until that listener attaches. Write `command="show-modal"`
-* Openings that no user action triggers are the exception — an Action failing, a session about to expire, a server-sent event. There is no button to declare, so the island that owns that outcome calls `showModal()`. This stays an exception because the trigger is a program event, not an interaction
+* Openings that no user action triggers are the exception — an Action failing, a session about to expire, a server-sent event. There is no button to declare, so the island that owns that outcome calls `showModal()`
 * Dialog open/close is not state. An island holding `isOpen` moves a layer-1 construct into layer 4. The island owns dialog content only when that content needs validation, dynamic fields, or multi-step flow
 * IDs are the binding. A component rendered N times needs N unique IDs — derive them from props, the same constraint as a component `<script>` running once for N instances
 * Modal overlays use `<dialog>` + `show-modal`. Non-modal ones (menus, user-triggered toasts, hint panels) use `popover` + `popovertarget` or `command="toggle-popover"`. Accordions and disclosure use `<details>` / `<details name>`. Never build any of these from a `div` plus class toggling
-* Behavior with no built-in command is a custom command, not a click listener on the button. The name starts with `--`, and the browser dispatches a `CommandEvent` on the target, where its listener lives ([references/declarative-invocation.md](references/declarative-invocation.md))
-* `command` / `commandfor` shipped in every engine in 2025-12, so a project serving current browsers takes it as-is. Where the support floor reaches older versions, the fallback is one project-wide script ([references/declarative-invocation.md](references/declarative-invocation.md)), never per-component wiring
-* Guarding a dialog against dismissal or adding a close control to a guarded dialog, listening for the `command` event, a `click` listener on a command button (its `preventDefault()` cancels the command), and light dismiss (`closedby`) each carry rules in [references/declarative-invocation.md](references/declarative-invocation.md)
+* Behavior with no built-in command is a custom command (`--` name, listener on the target), not a click listener on the button ([references/declarative-invocation.md](references/declarative-invocation.md))
+* `command` / `commandfor` is in every engine since 2025-12; a project whose support floor is older adds the fallback in [references/declarative-invocation.md](references/declarative-invocation.md)
 
 ### Script Behavior
 
@@ -279,7 +277,7 @@ Never use:
 
 Server handles correctness, client provides feedback as a crumple zone.
 
-Client-initiated mutations that accept user input requiring validation must use Astro Actions (`astro:actions`). Actions provide type-safe server functions with built-in Zod validation — the caller gets compile-time type errors if the contract is violated. Mutations without user input (logout, session clear) use `<form method="POST">` with PRG — no Action needed. Navigation without data change uses `<a>` — not an Action.
+Client-initiated mutations that accept user input requiring validation must use Astro Actions (`astro:actions`). Actions provide type-safe server functions with built-in Zod validation — the caller gets compile-time type errors if the contract is violated. Navigation without data change uses `<a>` — not an Action.
 
 The page a mutation posts to is on-demand — a form without `action`, or with a form Action, posts to the current page. Do not move a mutation into a client island's Action call to keep its page prerendered.
 
@@ -331,9 +329,7 @@ const item = await getItem(id);
 </form>
 ```
 
-The form has no fields: the target is in the URL, and the session cookie identifies the user. Anything the POST does read from the body is validated before use, like any other entry point. `setFlash` is the post-navigation message helper (below); before writing a branch that calls it, read [references/post-navigation-messages.md](references/post-navigation-messages.md).
-
-The test for a POST that names no Action, and `action="?"` on the form, are what keep the branch correct on a page that also hosts a form Action. The self-posting form targets `action="?"`, not `Astro.url.pathname`: that is Astro's decoded copy, so an id containing `%` or `\` posts to a different path. Read [references/prg-with-form-actions.md](references/prg-with-form-actions.md) before a page hosts both and before writing any rewrite.
+The form has no fields: the target is in the URL, and the session cookie identifies the user. Anything the POST does read from the body is validated before use, like any other entry point. The self-posting form targets `action="?"`, not `Astro.url.pathname`: that is Astro's decoded copy, so an id containing `%` or `\` posts to a different path.
 
 Action definition:
 
@@ -371,11 +367,11 @@ If feedback breaks, the action still completes or fails correctly on the server.
 
 Post-navigation messages (toast, snackbar):
 
-The typical case: the user saves, lands on the saved item's page, and sees "Saved." once. The server side of the mutation writes a message key into a one-shot cookie (`setFlash` in `src/flash.ts`), the navigation carries it, middleware reads it on the next page request and deletes it once a page has rendered, and the layout renders the message as server HTML. Before adding one, or in a project that has them before adding a layout or changing how a layout renders the message, read [references/post-navigation-messages.md](references/post-navigation-messages.md). These rules hold wherever a project has one:
+The typical case: the user saves, lands on the saved item's page, and sees "Saved." once. The mutation's server side writes a message key into a one-shot cookie (`setFlash` in `src/flash.ts`); middleware reads it on the next page request, and the layout renders it. These rules hold wherever a project has one:
 
 * An Action that calls `setFlash` is a navigate-on-success Action, the same way an endpoint that redirects is. Its callers follow the navigation it implies — a redirect (layer 2) or `assign()` / `reload()` (layer 3). A caller that stays on the page shows the outcome in place and calls an Action that sets no flash; calling a navigate-on-success Action without navigating breaks its contract, and the message surfaces on a later, unrelated page
 * The page a navigate-on-success Action lands on is on-demand and never served from a shared cache or Astro's route cache. A prerendered or cached response never reaches the middleware, so the cookie waits and the message surfaces on a later, unrelated page
-* An outcome shown without a navigation (a form Action's validation error, an island's Action returning an error) is displayed in place, not through the cookie. A failure that still ends in a navigation (a layer-1 POST that redirects either way) sets its own key the same way
+* A failure that still ends in a navigation (a layer-1 POST that redirects either way) sets its own key the same way
 
 View/Wrapper separation — when an island calls Actions, separate View from integration:
 
@@ -384,7 +380,7 @@ View/Wrapper separation — when an island calls Actions, separate View from int
 
 The wrapper is the crumple zone between UI and server actions. View changes and action logic changes stay independent. Split when the View has enough complexity that framework integration (astro:actions, state management) should not live alongside rendering logic. A single-action button does not need separation.
 
-`pages/api/` is only for external consumers (webhook receivers, SSE/streaming) — not for mutations initiated by the client. Client-initiated mutations — including file uploads — use Actions (`accept: "form"` handles FormData with files) with processing logic in `features/*/data/`. Mutations without user input (logout, session clear) use PRG.
+`pages/api/` is only for external consumers (webhook receivers, SSE/streaming) — not for mutations initiated by the client. Client-initiated mutations — including file uploads — use Actions (`accept: "form"` handles FormData with files) with processing logic in `features/*/data/`.
 
 ## Security Boundary
 
@@ -409,9 +405,9 @@ Forbidden:
 * Auth tokens or API keys as island props
 * Auth data via `document.cookie`
 
-Middleware (`src/middleware.ts`, on-demand projects) holds a cache policy (the `private, no-store` default) and, when authentication is required, the auth gate. On a signed-out request the gate rejects every Action not in the `PUBLIC_ACTIONS` allowlist and redirects every page whose route is not in the `isPublicRoute` allowlist, and the build fails when a prerendered route is not in it. `isPublicRoute` lists every prerendered route, the error pages `/404` and `/500`, public on-demand pages such as `/login`, and framework routes a signed-out visitor uses such as `/_image`. Both allowlists are compared exactly with what Astro resolved, never with a decoded, trimmed, or prefix-matched copy of the URL, so a forgotten route or Action fails closed. Read [references/middleware.md](references/middleware.md) before writing or changing middleware, before adding a route or Action that must be public, and before adding the project's first on-demand page, Action, API route, or Server Island: middleware has a branch only for the kinds of route the project already has. A middleware rewrite (`next(path)`) also needs [references/prg-with-form-actions.md](references/prg-with-form-actions.md).
+Middleware (`src/middleware.ts`, on-demand projects) holds a cache policy (the `private, no-store` default) and, when authentication is required, the auth gate. On a signed-out request the gate rejects every Action not in the `PUBLIC_ACTIONS` allowlist and redirects every page whose route is not in the `isPublicRoute` allowlist, and the build fails when a prerendered route is not in it. `isPublicRoute` lists every prerendered route, the error pages `/404` and `/500`, public on-demand pages such as `/login`, and framework routes a signed-out visitor uses such as `/_image`. Both allowlists are compared exactly with what Astro resolved, never with a decoded, trimmed, or prefix-matched copy of the URL, so a forgotten route or Action fails closed.
 
-`src/fetch.ts` is a reserved filename: creating it replaces Astro's whole request pipeline, so middleware, Actions, and pages run only if it delegates to `astro()`. Do not create it by default, and never move auth into it; read [references/middleware.md](references/middleware.md) before creating it.
+`src/fetch.ts` is a reserved filename: creating it replaces Astro's whole request pipeline. Never create it by default or as a helper module.
 
 ## Navigation
 
@@ -419,7 +415,7 @@ Do not add `<ClientRouter />` — it converts the MPA into an SPA at runtime, re
 
 Build every target written as a literal path from the site root from `import.meta.env.BASE_URL`, whatever `base` is today: `` `${import.meta.env.BASE_URL.replace(/\/$/, "")}/login` ``, and `import.meta.env.BASE_URL` itself for the root. The examples in this skill write root paths (`/login`, `Astro.redirect("/items")`) for brevity, which holds only while `base` is `/`, and a hard-coded root target can pass in production and break only behind a proxy or in dev. The target ends in `/` where Astro's own paths do — under `trailingSlash: "always"`, or `"ignore"` with `build.format: "directory"` — except one that names a file (`/rss.xml`). A path taken from `Astro.url`, `context.url`, or `getActionPath()` already carries `base` and is used as is, and targets that keep the current page's path stay as they are (a form without `action`, `action="?"`, `action={actions.createItem}`, an island's `actions.*()` call).
 
-On the incoming side `context.url.pathname` keeps `base`, so decide on `context.routePattern`, never on a root path compared with `context.url.pathname`. Before setting or changing `base`, `trailingSlash`, or `build.format`, read [references/base-path.md](references/base-path.md), and in a project with `routeRules` or a cached page, [references/caching.md](references/caching.md) as well.
+On the incoming side `context.url.pathname` keeps `base` and route patterns never include it, so decide on `context.routePattern`, never on a root path compared with `context.url.pathname`.
 
 ## Project Structure
 
@@ -447,36 +443,6 @@ src/
   components/ui/            — third-party UI primitives (shadcn/ui, etc.). If not using a UI library, this directory is unnecessary — put primitives in shared/components/
 ```
 
-## Test Strategy
-
-Test effort follows the reliability layers:
-
-1. Layer 1-2 (HTML/CSS, rendered output)
-   * E2E tests (Playwright). Verify that pages return correct content and structure
-2. Server (Actions / data access)
-   * Unit tests. Guarantee server-side correctness — validation, authorization, data mutations
-3. Islands (layers 3-4)
-   * Storybook for human visual/interaction review. Whether feedback is appropriate is a human judgment
-   * Automated tests (Playwright, component tests) raise confidence but do not determine correctness — they verify mechanics (button disables, error shows), not UX quality
-
-The implementation layer determines test stability. A control the browser drives (`command` / `commandfor`, `<form>`, `<a>`) is active as soon as the markup is parsed, so an E2E click on it needs no wait condition. A control a listener drives is inert until its script executes — an island's until hydration completes — so the test must wait for evidence that the listener exists, or it is flaky. A click that needs a retry or an arbitrary wait is a finding about the implementation layer, not about the test.
-
-Test directory mirrors source structure:
-
-```
-tests/
-  fixtures/                     — real API response samples
-  features/
-    {feature}/
-      data/
-        {module}.test.ts
-  shared/
-```
-
-Test shared infrastructure (fetch wrappers, caching, rate limiting) in shared test files. Consumer tests should not re-test shared behavior — they test their own logic assuming the shared layer works.
-
-The server is the source of correctness. Test the server thoroughly; verify islands with human eyes.
-
 ## Post-Application Review
 
 After applying CRZ principles, review every change against these checks before finalizing:
@@ -490,9 +456,9 @@ After applying CRZ principles, review every change against these checks before f
 4. Simplicity check
    * Did the change add a layer, abstraction, or intermediate state? Is that layer actually needed, or does a simpler mechanism (frontmatter props, direct DOM update, existing browser API) already solve the problem? Remove any layer that exists only to satisfy a principle rather than to solve a real problem.
 5. Component decomposition check
-   * Pages hold frontmatter, layout, semantic skeleton, and composition — data display lives in components; a page-level `<script>` only for section-spanning behavior. Every nameable section is extracted; inline HTML remains for the skeleton and nameless glue. The same markup on 2+ pages → promote to `shared/components/` (design-component context). Repeated script wiring marks a missed component boundary. An `.astro` file over ~100 lines needs a boundary search. No pass-through components that only forward props.
+   * Re-check every touched page and component against Page Structure and Script Behavior (Component Decisions).
 6. Island necessity check
-   * For each island, list every `useState` call. Can each value be a server prop, URL query param, HTML attribute, CSS rule, declarative invoker (`command` / `commandfor`, `popovertarget`, `<details>`), or `<script>` DOM call? If yes for all values, the island should be an `.astro` component. An `isOpen` boolean is answered by the invoker wherever a button opens the dialog, which is the usual case.
+   * Run Island verification (Component Decisions) on every `useState` of every island; an island whose values are all replaceable becomes an `.astro` component or `<script>`.
 7. Document consistency check
    * Does the change add, remove, or rename a feature, route, or component? If yes, verify that CLAUDE.md, PROJECT.md, and any other project documentation reflect the current state. Deleted features must be removed from documentation.
 8. Reference check

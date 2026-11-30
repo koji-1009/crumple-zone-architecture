@@ -72,7 +72,7 @@ Rules:
 * Define design tokens in `@theme` — this is both the token definition and the Tailwind configuration
 * Token names in `@theme` directly become utility class names (`--color-surface` → `bg-surface`)
 * Tailwind classes work identically in `.astro` files and islands — no boundary issues
-* Extract repeated class combinations into Astro components — not `@apply`
+* Extract repeated class combinations into Astro components — not `@apply`. `@apply` extracts utility classes back into CSS, a round trip that solves nothing, and creates shared style definitions where changing one affects every component that references it. `@theme` values are CSS Custom Properties: custom CSS uses `var()` directly
 * Use `@tailwindcss/vite` plugin for Astro projects (Vite-native)
 * Responsive rules use responsive prefixes (`md:`, `lg:`) and container query prefixes (`@sm:`, `@lg:`). Tailwind v4 supports container queries natively — no plugin needed
 

@@ -38,7 +38,7 @@ If JS breaks, styling must survive.
 
 * CSS-in-JS (styled-components, Emotion, etc.) — JS runtime failure removes all styles. Styling must not depend on JS execution
 * Astro scoped `<style>` — only applies to `.astro` templates. Styles do not penetrate into islands (React, Vue, Svelte). Projects with islands cannot use scoped styles as their sole styling method, and mixing with another method violates the single-method rule. Use CSS Modules or Tailwind instead
-* `@apply` — extracts utility classes back into CSS, a round trip that solves nothing. In Tailwind v4, `@theme` values are CSS Custom Properties; use `var()` directly in custom CSS, or extract repeated patterns into Astro components. `@apply` is an unnecessary indirection layer that creates shared style definitions — changing one definition affects all referencing components
+* `@apply` (Tailwind) — use `var()` or an Astro component instead; the reason is in [references/tailwind.md](references/tailwind.md)
 * Mixing methods — use one styling method per project. CSS Modules and Tailwind in the same project creates ambiguity for both humans and AI agents. Choose one and commit
 
 ## Design Tokens
@@ -46,8 +46,6 @@ If JS breaks, styling must survive.
 All design tokens are expressed as CSS Custom Properties. This is the universal foundation regardless of implementation method.
 
 Semantic tokens are recommended. They carry design intent (`--color-primary`, `--color-foreground-muted`) and make components self-documenting. Primitive tokens (`--blue-600`, `--gray-200`) are permitted when a design system provides only primitives, or when project scale does not justify the semantic layer.
-
-Where tokens are defined depends on the method: Tailwind v4 declares them in `@theme` in the CSS entry point (`src/styles/app.css`), which compiles them to `:root` CSS Custom Properties and generates utility classes from them; CSS Modules projects declare them in `:root` in `src/styles/tokens.css`. Each method's file has the token example.
 
 Token source is outside this skill's scope. Whether tokens come from Figma MCP, Style Dictionary, Tokens Studio, or manual definition is a toolchain decision.
 
@@ -63,21 +61,12 @@ Are design tokens provided as CSS files, JSON/YAML, or Figma tokens?
 
 When using a Tailwind v4-compatible UI library (shadcn/ui, etc.), follow the Tailwind pattern ([references/tailwind.md](references/tailwind.md)) with the library's theme mechanism.
 
-### Method Characteristics
-
-| Method                         | Token integration    | Scoping              | When to choose                            |
-| ------------------------------ | -------------------- | -------------------- | ----------------------------------------- |
-| CSS Modules + CSS Custom Props | Direct `var()` usage | File-scoped (module) | Design tokens provided by designer/system |
-| Tailwind                       | `@theme` / CSS       | Utility classes      | Default. No external token source         |
-
 ### Apply the Method
 
 Before writing styles, read the chosen method's file: [references/css-modules.md](references/css-modules.md) or [references/tailwind.md](references/tailwind.md). These rules apply:
 
 * `.astro` files and islands use the same method the same way — a component's styles never depend on which kind it is
 * State-dependent styles (hover, focus, disabled) use CSS pseudo-classes, not JS
-* CSS Modules: every visual value references a token, and a token not yet defined is written as the direct value — never an invented token name
-* Tailwind: tokens live in `@theme`, and repeated class combinations become Astro components — not `@apply`
 
 ## Dark Mode
 
@@ -99,7 +88,7 @@ Browser-native (default):
 }
 ```
 
-Manual toggle (when required by application): the preference is a cookie, the server reads it and renders the matching token set, and the toggle is a form that posts to its own on-demand page — no client-side JS. A layout that reads the cookie makes every page using it request-dependent: those pages render on demand and stay out of shared caches (crz: Rendering Mode), even when their own code reads no cookie. A prerendered page uses a layout that does not read the cookie, follows `prefers-color-scheme` only, and carries no toggle. A toggle replaces the browser-native block above with three blocks: the light value goes in the first, and the dark value in both the `[data-theme="dark"]` block and the `prefers-color-scheme` block. Read [references/dark-mode-toggle.md](references/dark-mode-toggle.md) before adding a toggle, and, in a project that has one, before adding a layout, a form page under a layout that carries the toggle, or a token with a dark value.
+Manual toggle (when required by application): a layout that reads the theme cookie makes every page using it request-dependent: those pages render on demand and stay out of shared caches (crz: Rendering Mode), even when their own code reads no cookie. A prerendered page uses a layout that does not read the cookie, follows `prefers-color-scheme` only, and carries no toggle.
 
 Rules:
 
