@@ -18,11 +18,13 @@ Decide per page, by one test: does the output depend on the request?
 
 Never prerender a request-dependent page, and never rebuild the request-dependence on the client (an island or script that reads the query string or fetches per-user data). A `server:defer` component is tested on its own: it always renders on demand, so a prerendered page may hold one.
 
-A shared cache (CDN) may hold a response only when its output depends on nothing in the request but the URL: a prerendered page, or an on-demand page that reads no cookie, session, or header. Per-user parts of the page move into a Server Island (see Server Islands). Every on-demand response is `Cache-Control: private, no-store` by default (see the middleware); a page that passes this test opts into sharing with `Astro.response.headers.set("Cache-Control", ...)`.
+A shared cache (CDN) may hold a response only when its output depends on nothing in the request but the URL: a prerendered page, or an on-demand page that reads no cookie, session, or header. Per-user parts of the page move into a Server Island (see Server Islands). Every on-demand response is `Cache-Control: private, no-store` by default (see the middleware); a page that passes this test opts into sharing with `Astro.response.headers.set("Cache-Control", ...)`. Astro's route cache is a second opt-in that this default does not override (see below).
 
 This is the origin's half of the contract. It holds only when the CDN honors the origin's `Cache-Control` (no TTL rule that caches past `private` or `no-store`), keys on the full URL including the query string, and forwards to on-demand routes the cookies they read. Configuring the CDN to meet that is infrastructure, outside this skill.
 
-The same test governs `Astro.cache.set()`. A cache hit is served before middleware runs, so never call it on an auth-gated route or a per-user island.
+The same test governs Astro's route cache: `Astro.cache.set()` in code, and `routeRules` in the config, which applies `maxAge`, `swr`, and `tags` with no call. A cache hit is served before middleware runs, so neither ever covers an auth-gated route or a per-user island. A `routeRules` key is matched against the path Astro routes on (decoded, duplicate slashes collapsed, `base` removed, and locale-prefixed under domain-based i18n), not against the route that serves it, so write each key to match only paths whose routes pass the test: a dynamic segment at the root (`/[slug]`) matches every top-level route such as `/login` and `/account`, and a rest segment (`/[...path]`) also matches `/_server-islands/[name]` requests. As a backstop, the middleware opts every signed-in response and every response other than 200 out of the route cache (see the middleware); that stops a miss from being stored, never a hit already stored from being served. A signed-out 200 that still depends on the visitor — an anonymous cart in `Astro.session`, a preference cookie — passes the backstop, so only the rule itself keeps it out.
+
+The built-in memory provider keys on origin, path, and query string, with tracking parameters removed (`utm_*`, `fbclid`, `gclid`, `ref`, and the rest of its default `query.exclude`) and the remaining ones sorted, plus the values of the request headers a response names in `Vary` (a response with `Vary: Cookie` or `Vary: *` is never stored). Its `query` option (`memoryCache({ query })` from `astro/config`) is one setting for the whole app. When any route-cached page reads one of the removed parameters, set `exclude` to the default list minus the parameters pages read — `exclude` replaces the default rather than adding to it. `query: { exclude: [] }` is the simple fallback, at a cost: per-click ids such as `fbclid` and `gclid` then make every ad click a miss and a new entry that pushes real ones out of the bounded cache. An `include` list drops every parameter it does not name for every cached route, so it must name every query parameter any of them reads.
 
 In this document "server" means wherever frontmatter runs — the build for a prerendered page, the request for an on-demand one. Everything that names cookies, sessions, POST, PRG, form Actions, auth, or query params applies to on-demand pages only.
 
@@ -458,6 +460,7 @@ if (flash && !redirected) {
   clearFlash(context.cookies);
   // This response carries one user's message: keep it out of shared caches.
   response.headers.set("Cache-Control", "private, no-store");
+  if (context.cache?.enabled) context.cache.set(false);
 }
 return response;
 ```
@@ -490,7 +493,7 @@ A message the user must acknowledge — a failure reported after a redirect, a w
 * `popover="manual"`, not `auto`: an auto popover closes when the user opens a menu or any other auto popover, and on any outside click
 
 * An Action that calls `setFlash` is a navigate-on-success Action, the same way an endpoint that redirects is. Its callers follow the navigation it implies — a redirect (layer 2) or `assign()` / `reload()` (layer 3). A caller that stays on the page shows the outcome in place and calls an Action that sets no flash; calling a navigate-on-success Action without navigating breaks its contract, and the message surfaces on a later, unrelated page
-* The page a navigate-on-success Action lands on is on-demand and never served from a shared cache. A prerendered or CDN-cached response never reaches the middleware, so the cookie waits and surfaces on the next page that does. The response that renders the message is forced to `private, no-store`, even on a page that opted into sharing, so a CDN never stores one user's message
+* The page a navigate-on-success Action lands on is on-demand and never served from a shared cache. A prerendered or cached response (a CDN or Astro's route cache) never reaches the middleware, so the cookie waits and surfaces on the next page that does. The response that renders the message is forced to `private, no-store` and opted out of Astro's route cache, even on a page that opted into sharing, so no shared cache stores one user's message. Both are needed: `Astro.cache.set()` and `routeRules` write the provider's CDN cache header after the middleware returns — `CDN-Cache-Control` for the memory provider, which reads and strips it, or a platform header such as `Netlify-CDN-Cache-Control` for a CDN provider — and `Cache-Control` does not override it
 * The cookie carries a key, never the message text. `FlashKey` makes a setter naming a missing key a type error. The reader checks with `Object.hasOwn`, so a tampered cookie can only pick a message the app already has (a plain lookup would also match inherited keys such as `constructor`), and the rendered text is never user-controlled
 * The `__Host-` prefix keeps a sibling subdomain from planting the cookie. The browser also rejects a deletion that lacks `Secure` or `Path=/`, so set and clear share one scope inside `flash.ts` — a mismatched clear leaves the message showing on every page until it expires. WebKit does not accept a `__Host-` cookie on `http://localhost`, so a dev server on plain HTTP loses the message in Safari; serve dev over HTTPS when testing it there
 * Delete in middleware, after `next()`, and only when the response is not a redirect. A redirect — the auth redirect, or `Astro.redirect` in a page — passes the cookie on to the page that finally renders. Cookies set after `next()` still reach the response headers. Declare `flash` on `App.Locals`
@@ -545,6 +548,13 @@ const cachePolicy = defineMiddleware(async (context, next) => {
   const response = await next();
   if (!context.isPrerendered && !response.headers.has("Cache-Control")) {
     response.headers.set("Cache-Control", "private, no-store");
+  }
+  // Astro's route cache writes the provider's CDN cache header after this returns. Whatever
+  // cache.set() or routeRules asked for, it never stores a signed-in response or anything
+  // but a 200 (redirects, errors): those depend on more than the URL. `cache` is absent
+  // when a src/fetch.ts pipeline leaves out cache().
+  if (context.cache?.enabled && (context.locals.user || response.status !== 200)) {
+    context.cache.set(false);
   }
   return response;
 });
