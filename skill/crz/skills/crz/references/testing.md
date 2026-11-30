@@ -14,6 +14,8 @@ Test effort follows the reliability layers (SKILL.md: Reliability Layers):
 
 The implementation layer determines test stability. A control the browser drives (`command` / `commandfor`, `<form>`, `<a>`) is active as soon as the markup is parsed, so an E2E click on it needs no wait condition. A control a listener drives is inert until its script executes — an island's until hydration completes — so the test must wait for evidence that the listener exists, or it is flaky. A click that needs a retry or an arbitrary wait is a finding about the implementation layer, not about the test.
 
+Tests live in a top-level `tests/` directory, never under `src/`, even with an `_` prefix.
+
 Test directory mirrors source structure:
 
 ```
