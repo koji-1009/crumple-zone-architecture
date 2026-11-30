@@ -336,21 +336,28 @@ PRG pattern (layer 1):
 ```astro
 ---
 // pages/items/[id].astro
+import { ACTION_QUERY_PARAMS } from "astro:actions";
 import { setFlash } from "../../flash";
 const { id } = Astro.params;
-if (Astro.request.method === "POST") {
+// A form Action posts here too (?_action=...): Astro runs it, then renders this page
+// with the same POST. This branch takes only a POST that names no Action, the same
+// test Astro applies.
+const actionName = Astro.url.searchParams.get(ACTION_QUERY_PARAMS.actionName);
+if (Astro.request.method === "POST" && !actionName) {
   await deleteItem(id, Astro.locals.user); // data/ checks existence and ownership
   setFlash(Astro.cookies, "item-deleted");
   return Astro.redirect("/items");
 }
 const item = await getItem(id);
 ---
-<form method="POST">
+<form method="POST" action="?">
   <button>Delete</button>
 </form>
 ```
 
 The form has no fields: the target is in the URL, and the session cookie identifies the user. Anything the POST does read from the body is validated before use, like any other entry point.
+
+A page that hosts a layer-1 POST branch and a form Action (an inline rename form on the item page, say) receives both as POSTs to its own path: the form Action adds `?_action=`, and Astro runs the Action and then renders that page with the same POST request. So the branch tests for a POST that names no Action, not for `POST` alone, which would run the delete as well. On such a page the layer-1 form posts to `action="?"`: the page's own path exactly as the browser has it, with an empty query. A form without `action` posts to the document URL, query included, and after a form Action renders in place that URL still carries `?_action=` — the delete would re-run that Action and be skipped. `Astro.url.pathname` is no substitute: it is Astro's decoded copy (a literal `%` or `\` in an id does not survive as a target), and after a rewrite it names the rewrite target rather than the page the user is on. A rewrite of a form-Action POST — `Astro.rewrite()`, `context.rewrite()`, or middleware `next(path)` — never targets a page with a layer-1 POST branch unless the target keeps `?_action=`: the rewritten request keeps the POST and body but takes the target's URL, so the branch would run.
 
 Action definition:
 
