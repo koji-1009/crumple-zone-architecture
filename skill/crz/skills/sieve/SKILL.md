@@ -32,7 +32,7 @@ Styling belongs to the CSS layer. CSS must exist as a static asset, independent 
 | CSS Custom Properties                  | Yes. Native browser feature      | Foundation         |
 | CSS-in-JS (styled-components, Emotion) | No. JS generates CSS at runtime  | Boundary violation |
 
-If JS breaks, styling must survive. This is the only rule.
+If JS breaks, styling must survive.
 
 ## Prohibited
 
@@ -120,10 +120,10 @@ When using a Tailwind v4-compatible UI library (shadcn/ui, etc.), follow the Tai
 
 ### Method Characteristics
 
-| Method                         | Token integration    | Scoping              | AI generation | When to choose                            |
-| ------------------------------ | -------------------- | -------------------- | ------------- | ----------------------------------------- |
-| CSS Modules + CSS Custom Props | Direct `var()` usage | File-scoped (module) | Moderate      | Design tokens provided by designer/system |
-| Tailwind                       | `@theme` / CSS       | Utility classes      | High          | Default. No external token source         |
+| Method                         | Token integration    | Scoping              | When to choose                            |
+| ------------------------------ | -------------------- | -------------------- | ----------------------------------------- |
+| CSS Modules + CSS Custom Props | Direct `var()` usage | File-scoped (module) | Design tokens provided by designer/system |
+| Tailwind                       | `@theme` / CSS       | Utility classes      | Default. No external token source         |
 
 ### Apply the Method
 
@@ -186,17 +186,3 @@ src/
         Component.module.css  — Co-located (CSS Modules projects only)
   components/ui/             — UI library components (UI library projects only)
 ```
-
-## Relationship to CRZ
-
-| Concern           | CRZ decides                       | Sieve decides                     |
-| ----------------- | --------------------------------- | --------------------------------- |
-| Component type    | .astro or island                  | —                                 |
-| State placement   | URL, Cookie, sessionStorage, etc. | —                                 |
-| Security boundary | Server vs. client                 | —                                 |
-| Token definition  | —                                 | CSS Custom Properties / @theme    |
-| Styling method    | —                                 | CSS Modules / Tailwind            |
-| Visual theming    | —                                 | Token switching (dark mode, etc.) |
-| Responsive        | —                                 | CSS media/container queries       |
-
-CSS is CRZ layer 2 (visual-only failure). Styling must not depend on layer 3-4 (JS).

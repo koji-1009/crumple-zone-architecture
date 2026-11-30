@@ -172,11 +172,10 @@ Reload
 
 Both patterns share the same canonical authority model. The difference is only in how the client handles the gap between optimistic display and server confirmation.
 
-* Fire-and-forget
-  * Limit to operations where failure has no meaningful consequence
-* Revert on error
-  * The operation must be one the server can definitively accept or reject
-  * Do not apply to operations with irreversible side effects (payments, external API calls)
+For revert on error:
+
+* The operation must be one the server can definitively accept or reject
+* Do not apply to operations with irreversible side effects (payments, external API calls)
 
 ### 2.7 Cache Layer
 
@@ -196,7 +195,7 @@ Server (canonical source)
 
 Cache layers are crumple zones by nature: if they break or become stale, the server corrects on the next reachable request. No state authority moves to the client.
 
-Astro 7's route caching API is a framework-native implementation of this layer: routes declare cache directives in code (`Astro.cache.set()` / `context.cache.set()`), keeping the boundary visible. The config's `routeRules` declares them away from the route instead, matched against the request path rather than the route that serves it, so a broad rule can reach routes nobody declared cacheable; its keys stay narrow. Caching activates only when a cache provider is configured — the built-in provider is in-memory, and the CDN providers (Netlify, Vercel, Cloudflare) are experimental opt-ins. The decision remains a performance one — no state authority moves. A cache hit is served before middleware runs, so the route cache holds only responses that depend on nothing but the URL — never an auth-gated route or a per-user deferred component. "The URL" is the provider's cache key, plus any request headers the response names in `Vary`: the built-in provider drops tracking parameters such as `utm_*` and `ref` from it, so when any cached page reads one, the app configures the provider's key — one setting for every cached route — to keep it.
+Astro 7's route caching API is a framework-native implementation of this layer: routes declare cache directives in code (`Astro.cache.set()` / `context.cache.set()`), keeping the boundary visible. The config's `routeRules` declares them away from the route instead, matched against the request path rather than the route that serves it, so a broad rule can reach routes nobody declared cacheable; its keys stay narrow. A cache hit is served before middleware runs, so the route cache holds only responses that depend on nothing but the URL — never an auth-gated route or a per-user deferred component.
 
 For pages rendered per request, client-side caching is often redundant for server-readable canonical sources (cookies, databases). Every navigation reconstructs state from the canonical source via SSR. A client-side cache is justified when: (a) the canonical source is client-only (localStorage), or (b) network latency must be hidden (offline-first).
 

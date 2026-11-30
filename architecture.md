@@ -42,13 +42,13 @@ Delegating to the browser rather than reproducing in a framework makes correctne
 
 The reliability of the HTML layer depends on semantic correctness. A `<button>` provides keyboard interaction, focus management, and screen reader support from the browser; a `<div onclick>` provides none of these. Using the appropriate HTML elements is the precondition for this layer to serve as a trustworthy foundation.
 
-Browser-native APIs (Geolocation, Web Speech, etc.) also belong to this layer. Browser choice is the user's responsibility, outside the application provider's scope.
+Browser-native APIs (Geolocation, Web Speech, etc.) also belong to this layer.
 
 Declarative invocation extends how far this layer reaches. `command` / `commandfor` on a `<button>` and `popovertarget` bind a control to its target in markup, and `<form method="dialog">` closes the dialog that contains it, so opening and closing a modal or a popover requires no listener. What changes is not only where the code lives but when the behavior exists: markup-declared behavior is active the moment the element is parsed, a script listener only after the module executes, an island's handler only after hydration. Before that moment the control is present but inert, and a click on it is discarded — a gap that widens with page weight and network conditions.
 
 A command also splits the interaction in two. The browser owns the invocation — which control acts on which element, and when — while JavaScript, where there is any, owns only what happens next. An interaction that needs nothing after the invocation — opening, closing, disclosing — leaves the script layer altogether and takes hydration with it. Interactions that genuinely need JavaScript keep it, minus the trigger wiring.
 
-The test surface changes in the same shape. Whether the control responds at all stops being something a test has to establish: the binding exists as soon as the markup is parsed, so the assertion needs no readiness condition and no retry. What remains to wait for is the handler's own work, in the smaller set of places that still have one. Flakiness around clicks was never about the click — it was about not knowing when the listener arrived.
+The test surface changes in the same shape. Whether the control responds at all stops being something a test has to establish: the binding exists as soon as the markup is parsed, so the assertion needs no readiness condition and no retry. What remains to wait for is the handler's own work, in the smaller set of places that still have one.
 
 Design criterion: ask "what happens when this element breaks?" and push implementation toward layers with smaller blast radius.
 
@@ -126,7 +126,7 @@ The controls above limit what an XSS can reach. Two further controls limit wheth
 
 What is architectural is the precondition. Both are enforced page-wide, and third-party script is what erodes them. A tag manager can be admitted to a strict CSP through a nonce and `strict-dynamic`, but everything it loads thereafter inherits that trust, so the policy stops describing what may execute. Trusted Types is harder: enforcement reaches every script on the page, so a third-party script writing to a DOM sink throws unless it creates a policy of its own. Keeping external calls on the server and placing client components only where interaction requires them is what leaves both options open. Every third-party script added to the page narrows them, and that decision is frequently not an engineering one.
 
-When authentication is required, middleware checks auth on every page request and every request that invokes a declared server function (such as Astro Actions), whichever route the request arrives on, and turns away unauthenticated users unless the page or server function is public; deferred components, API routes, and server function handlers — a server function can also be called from server code, past the middleware — check it themselves. A page behind auth is therefore always rendered per request. Public applications without auth still benefit from the baseline above.
+When authentication is required, middleware checks auth on every page request and every request that invokes a declared server function (such as Astro Actions), whichever route the request arrives on, and turns away unauthenticated users unless the page or server function is public; deferred components, API routes, and server function handlers — a server function can also be called from server code, past the middleware — check it themselves. A page behind auth is therefore always rendered per request.
 
 ## 4. Experience Layer
 
@@ -240,8 +240,6 @@ Three failure patterns determine the appropriate response and revisit timeline:
 | Implementation lag | Spec is sound, engines haven't shipped | `appearance: base-select` | Temporary Isolate | When a second/third engine ships |
 | Underspecification | Spec deliberately leaves behavior undefined | `<datalist>` filtering algorithm | Avoid for non-trivial use | When spec defines the behavior |
 
-The third pattern is the most insidious: the API passes feature detection, appears to work, and behaves differently per browser — all within spec.
-
 ### 5.5 Component Granularity and Behavior Locality
 
 The cost of component decomposition depends on who edits the code. For a human reader, fine-grained components add navigation and indirection cost — the classic argument against premature extraction. For an AI agent, a component is a write-unit: a small component is a small edit target that needs little context, and what an edit can unintentionally change is bounded by the component's contract. Blast radius applies to the development process, not only to runtime. The two are distinct: extraction bounds edits, while runtime containment still comes from the partial-failure pattern — an uncaught error in any component's server-side code (frontmatter, in Astro) fails the whole render regardless of file boundaries.
@@ -256,4 +254,4 @@ Behavior belongs with the markup it drives. When a page-level `<script>` accumul
 2. Design for failure modes. Begin with fault containment, not feature addition
 3. The server is the authority on state. The client is a display layer; a reload is the reconstruction mechanism from canonical sources
 4. Make security boundaries visible. Every server entry point the client reaches — a page, a form POST, a server function, an API route, a deferred component's request — is declared in code and validates its own input. An RPC is acceptable when it is declared this way; what is ruled out is a call path hidden by the framework
-5. Leave navigation to the browser. A client-side router that intercepts navigation (Astro's `<ClientRouter />`, an SPA router) is not used: it converts the MPA into an SPA at runtime, reintroducing the client-side routing layer this architecture minimizes
+5. Leave navigation to the browser. A client-side router that intercepts navigation is not used: it converts the MPA into an SPA at runtime, reintroducing the client-side routing layer this architecture minimizes
