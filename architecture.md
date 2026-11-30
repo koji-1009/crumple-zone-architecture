@@ -126,7 +126,7 @@ The controls above limit what an XSS can reach. Two further controls limit wheth
 
 What is architectural is the precondition. Both are enforced page-wide, and third-party script is what erodes them. A tag manager can be admitted to a strict CSP through a nonce and `strict-dynamic`, but everything it loads thereafter inherits that trust, so the policy stops describing what may execute. Trusted Types is harder: enforcement reaches every script on the page, so a third-party script writing to a DOM sink throws unless it creates a policy of its own. Keeping external calls on the server and placing client components only where interaction requires them is what leaves both options open. Every third-party script added to the page narrows them, and that decision is frequently not an engineering one.
 
-When authentication is required, middleware checks auth on every page request and redirects unauthenticated users; deferred components and API routes, which are requested separately, check it themselves. A page behind auth is therefore always rendered per request. Public applications without auth still benefit from the baseline above.
+When authentication is required, middleware checks auth on every page request and every Action request, whichever route the request arrives on, and turns away unauthenticated users unless the page or Action is public; deferred components, API routes, and Action handlers — an Action can also be called from server code, past the middleware — check it themselves. A page behind auth is therefore always rendered per request. Public applications without auth still benefit from the baseline above.
 
 ## 4. Experience Layer
 

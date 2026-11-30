@@ -522,7 +522,7 @@ Required for all applications:
 
 When authentication is required:
 
-* Middleware checks auth on every page request. API routes and Server Islands are entry points that check `Astro.locals.user` themselves
+* Middleware checks auth on every page request and every Action request (an RPC call to `/_actions/...` or a form POST with `?_action=`). API routes and Server Islands are entry points that check `Astro.locals.user` themselves, and so does every Action handler: a server-side call (`Astro.callAction()` or `context.callAction()`) runs the Action without passing the middleware gate
 * Every auth-gated page is on-demand — a prerendered page is built without a request and never passes this check
 
 Forbidden:
@@ -538,6 +538,7 @@ Middleware:
 
 ```typescript
 import { defineMiddleware, sequence } from "astro:middleware";
+import { actions, getActionContext, getActionPath } from "astro:actions";
 
 // On-demand responses are private unless the page or island opted into sharing.
 const cachePolicy = defineMiddleware(async (context, next) => {
@@ -548,12 +549,27 @@ const cachePolicy = defineMiddleware(async (context, next) => {
   return response;
 });
 
+// Actions callable without a session.
+const PUBLIC_ACTIONS = [actions.auth.login];
+
+// A call is public only when it addresses a public Action exactly as Astro's own client
+// does: the RPC path from getActionPath(), the form name from the Action's query string.
+// Only the client's exact spelling is public. Astro's own lookup accepts more (it trims a
+// trailing slash and decodes each key), and every such spelling is gated here.
+function isPublicAction(calledFrom: "rpc" | "form", name: string, pathname: string): boolean {
+  return PUBLIC_ACTIONS.some((publicAction) =>
+    calledFrom === "rpc"
+      ? pathname === getActionPath(publicAction)
+      : name === new URLSearchParams(String(publicAction)).get("_action"),
+  );
+}
+
 const auth = defineMiddleware(async (context, next) => {
   // Prerendered pages are built without a request: no cookies, no headers, no auth.
   // An auth-gated page marked prerendered fails the build instead of shipping its content.
   if (context.isPrerendered) {
-    if (!isPublicPath(context.url.pathname)) {
-      throw new Error(`Auth-gated page is prerendered: ${context.url.pathname}`);
+    if (!isPublicRoute(context.routePattern)) {
+      throw new Error(`Auth-gated page is prerendered: ${context.routePattern}`);
     }
     return next();
   }
@@ -561,14 +577,30 @@ const auth = defineMiddleware(async (context, next) => {
   const session = context.cookies.get("session")?.value;
   context.locals.user = session ? await resolveUser(session) : null;
 
+  // Astro runs an Action on any on-demand route (never a prerendered one, which returned
+  // above): an RPC call on "/_actions/[...path]", a form Action as a POST with "?_action="
+  // to any page or endpoint. Gate the Action itself, before the early returns below. An RPC call gets a 401 the client reads as an ActionError; a
+  // redirect would hand it the login page's HTML.
+  const { action } = getActionContext(context);
+  if (
+    action &&
+    !context.locals.user &&
+    !isPublicAction(action.calledFrom, action.name, context.url.pathname)
+  ) {
+    return action.calledFrom === "rpc"
+      ? Response.json({ type: "AstroActionError", code: "UNAUTHORIZED" }, { status: 401 })
+      : context.redirect("/login");
+  }
+  if (context.routePattern === "/_actions/[...path]") return next();
+
   // API routes and Server Islands are entry points that check context.locals.user
   // themselves. No redirect: an API route returns an HTTP status; the browser follows a
   // redirect from an island request and swaps the login page into the island.
   // ("/_server-islands/[name]" is Astro's internal route for island requests.)
-  if (context.url.pathname.startsWith("/api/")) return next();
+  if (context.routePattern.startsWith("/api/")) return next();
   if (context.routePattern === "/_server-islands/[name]") return next();
 
-  if (!context.locals.user && !isPublicPath(context.url.pathname)) {
+  if (!context.locals.user && !isPublicRoute(context.routePattern)) {
     return context.redirect("/login");
   }
 
@@ -578,14 +610,16 @@ const auth = defineMiddleware(async (context, next) => {
 export const onRequest = sequence(cachePolicy, auth);
 ```
 
-Keep each early return only when the project has that kind of route: the `isPrerendered` guard with prerendered pages, the `/api/` branch with API routes, the island branch with Server Islands.
+Keep each early return only when the project has that kind of route: the `isPrerendered` guard with prerendered pages, the Action gate, the `/_actions/` branch, `PUBLIC_ACTIONS`, `isPublicAction`, and the `astro:actions` import with Actions, the `/api/` branch with API routes, the island branch with Server Islands.
 
-`isPublicPath` is an allowlist: it covers every prerendered path — including `404` and feeds — public on-demand pages such as `/login`, and the framework routes a signed-out visitor uses (`/_image`, `/_actions/{name}` for an Action called without a session). Any other page is gated, so a forgotten one fails closed.
+`isPublicRoute` is an allowlist of route patterns, compared exactly with `context.routePattern` — the pattern of the route Astro serves (`/blog/[slug]`), not the request URL. It covers every prerendered route — including feeds — the error pages `/404` and `/500` (an on-demand error page passes through middleware under its own pattern, whichever route failed), public on-demand pages such as `/login`, and the framework routes a signed-out visitor uses, such as `/_image`. `PUBLIC_ACTIONS` is the allowlist of Actions callable without a session, as `actions.*` references, so a misspelled entry is a type error; their keys are plain identifiers. `isPublicAction` compares the call with the address Astro's own client generates for each of them — `getActionPath()` carries `base` and the trailing slash Astro's config adds — and accepts only an exact match. Astro normalizes the request before middleware sees it — `context.url.pathname` has had `decodeURI` applied until stable and duplicate slashes collapsed, and the form name comes from `searchParams` — so a spelling that normalizes to the client's address is the same public Action. Astro's Action lookup then accepts still more spellings (it trims a trailing slash and decodes each key); those are gated, which is the intended fail-closed side. Never decode, trim, or prefix-match these values further to decide auth: `context.url.pathname` still carries `base` and the trailing slash as sent and says nothing about which route matched, and a rewritten copy reimplements Astro's own resolution and can drift from the route or Action that actually runs. Any other route or Action is gated, so a forgotten one fails closed.
+
 Advanced routing (`src/fetch.ts`):
 
 * `src/fetch.ts` is a reserved filename. Creating it replaces Astro's default request pipeline entirely — the exported `fetch()` must call the `astro()` handler (or compose `astro/fetch` handlers), otherwise middleware, Actions, and page rendering never run and every route breaks
 * Do not create this file by default. Use it only for cross-cutting infrastructure that middleware cannot express (structured logging around pipeline phases, tracing, Hono interop), and always delegate to `astro()`
 * Auth and authorization stay in middleware. Do not move them into `fetch.ts` — one visible security boundary, not two
+* A composed pipeline calls `actions()` only inside the `next` callback of `middleware()`, as `astro()` does; with `astro/hono`, `actions()` is registered after `middleware()`. Run before `middleware()`, it executes RPC and form Actions ahead of the auth gate
 
 ## Navigation
 
