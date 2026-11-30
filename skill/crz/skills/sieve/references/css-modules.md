@@ -4,6 +4,25 @@ Part of the sieve skill.
 
 For projects with a design system or strict visual specifications.
 
+Tokens are plain CSS Custom Properties. Each size is defined explicitly (`--spacing-4: 1rem`), unlike Tailwind v4's single `--spacing` base value:
+
+```css
+/* src/styles/tokens.css */
+:root {
+  --color-primary: #2563eb;
+  --color-surface: #ffffff;
+  --color-foreground: #111827;
+  --color-foreground-muted: #6b7280;
+  --color-border: #e5e7eb;
+  --font-sans: system-ui, sans-serif;
+  --text-sm: 0.875rem;
+  --text-lg: 1.125rem;
+  --spacing-4: 1rem;
+  --radius-md: 0.375rem;
+  --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.1);
+}
+```
+
 ```astro
 ---
 // src/features/items/components/ItemCard.astro

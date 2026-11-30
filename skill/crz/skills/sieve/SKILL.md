@@ -17,8 +17,8 @@ This file holds the rules every styling task needs. Each file below holds the de
 
 | File                                                       | Read before                                                                               |
 | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| [references/css-modules.md](references/css-modules.md)     | Writing styles in a CSS Modules project                                                   |
-| [references/tailwind.md](references/tailwind.md)           | Setting up Tailwind or writing styles in a Tailwind project; adopting a UI library        |
+| [references/css-modules.md](references/css-modules.md)     | Writing styles or defining or changing tokens in a CSS Modules project                    |
+| [references/tailwind.md](references/tailwind.md)           | Setting up Tailwind, or writing styles or defining or changing tokens in a Tailwind project; adopting a UI library |
 | [references/dark-mode-toggle.md](references/dark-mode-toggle.md) | Adding a manual theme toggle; changing the theme cookie, the layout that reads it, `pages/theme.astro`, `ThemeToggle.astro`, or where the toggle is placed; in a project with a toggle, adding a layout, adding a form page under a layout that carries the toggle, or adding or changing a token that has a dark value; setting CSS Custom Property values from JS for a theme preview |
 
 ## Principle
@@ -47,62 +47,7 @@ All design tokens are expressed as CSS Custom Properties. This is the universal 
 
 Semantic tokens are recommended. They carry design intent (`--color-primary`, `--color-foreground-muted`) and make components self-documenting. Primitive tokens (`--blue-600`, `--gray-200`) are permitted when a design system provides only primitives, or when project scale does not justify the semantic layer.
 
-For Tailwind v4 projects, tokens are defined via `@theme` in the CSS entry point. Values declared in `@theme` are compiled to `:root` CSS Custom Properties and simultaneously generate utility classes. The entry point serves as both the Tailwind import and the token definition:
-
-```css
-/* src/styles/app.css — Tailwind entry point + token definition */
-@import "tailwindcss";
-
-@theme {
-  /* Color — semantic */
-  --color-primary: #2563eb;
-  --color-primary-hover: #1d4ed8;
-  --color-surface: #ffffff;
-  --color-foreground: #111827;
-  --color-foreground-muted: #6b7280;
-  --color-border: #e5e7eb;
-  --color-error: #dc2626;
-
-  /* Typography */
-  --font-sans: system-ui, sans-serif;
-  --font-mono: ui-monospace, monospace;
-  --text-sm: 0.875rem;
-  --text-base: 1rem;
-  --text-lg: 1.125rem;
-  --text-xl: 1.25rem;
-
-  /* Spacing */
-  --spacing: 0.25rem;
-
-  /* Shape */
-  --radius-sm: 0.25rem;
-  --radius-md: 0.375rem;
-  --radius-lg: 0.5rem;
-
-  /* Shadow */
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
-  --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.1);
-}
-```
-
-For non-Tailwind projects, define tokens as plain CSS Custom Properties. Note: Tailwind v4 uses a single `--spacing` base value and calculates sizes (`p-4` = `calc(var(--spacing) * 4)`). Non-Tailwind projects define each size explicitly (`--spacing-4: 1rem`):
-
-```css
-/* src/styles/tokens.css */
-:root {
-  --color-primary: #2563eb;
-  --color-surface: #ffffff;
-  --color-foreground: #111827;
-  --color-foreground-muted: #6b7280;
-  --color-border: #e5e7eb;
-  --font-sans: system-ui, sans-serif;
-  --text-sm: 0.875rem;
-  --text-lg: 1.125rem;
-  --spacing-4: 1rem;
-  --radius-md: 0.375rem;
-  --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.1);
-}
-```
+Where tokens are defined depends on the method: Tailwind v4 declares them in `@theme` in the CSS entry point (`src/styles/app.css`), which compiles them to `:root` CSS Custom Properties and generates utility classes from them; CSS Modules projects declare them in `:root` in `src/styles/tokens.css`. Each method's file has the token example.
 
 Token source is outside this skill's scope. Whether tokens come from Figma MCP, Style Dictionary, Tokens Studio, or manual definition is a toolchain decision.
 
@@ -186,3 +131,7 @@ src/
         Component.module.css  — Co-located (CSS Modules projects only)
   components/ui/             — UI library components (UI library projects only)
 ```
+
+## Reference Check
+
+Before finalizing a styling change, go through every row of the References table. For each row the change meets, confirm the file was read and the change follows it. A row met but not read is a finding, even when the code works.

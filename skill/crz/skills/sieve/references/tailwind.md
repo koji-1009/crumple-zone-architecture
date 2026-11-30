@@ -4,6 +4,44 @@ Part of the sieve skill.
 
 For projects prioritizing development speed or where design emerges during implementation. Uses Tailwind v4 with `@tailwindcss/vite` plugin.
 
+Tokens are defined via `@theme` in the CSS entry point. Values declared in `@theme` are compiled to `:root` CSS Custom Properties and simultaneously generate utility classes. The entry point serves as both the Tailwind import and the token definition:
+
+```css
+/* src/styles/app.css — Tailwind entry point + token definition */
+@import "tailwindcss";
+
+@theme {
+  /* Color — semantic */
+  --color-primary: #2563eb;
+  --color-primary-hover: #1d4ed8;
+  --color-surface: #ffffff;
+  --color-foreground: #111827;
+  --color-foreground-muted: #6b7280;
+  --color-border: #e5e7eb;
+  --color-error: #dc2626;
+
+  /* Typography */
+  --font-sans: system-ui, sans-serif;
+  --font-mono: ui-monospace, monospace;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.25rem;
+
+  /* Spacing — one base value; sizes are calculated (`p-4` = `calc(var(--spacing) * 4)`) */
+  --spacing: 0.25rem;
+
+  /* Shape */
+  --radius-sm: 0.25rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.5rem;
+
+  /* Shadow */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.1);
+}
+```
+
 ```astro
 ---
 // src/features/items/components/ItemCard.astro

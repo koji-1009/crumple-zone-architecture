@@ -2,8 +2,6 @@
 
 Part of the crz skill. Section names in parentheses refer to SKILL.md.
 
-The rule itself is in SKILL.md (Navigation).
-
 ## Why Root Targets Break
 
 The examples in the skill write targets from the site root for brevity (`/login`, `action="/logout"`, `Astro.redirect("/items")`, `window.location.assign("/items/...")`), which holds only while `base` is `/`. `Astro.redirect` and `context.redirect` send `Location` exactly as given, and the browser resolves a target that starts with `/` against the origin, so once `base` changes, a hard-coded target points outside `base`.
@@ -12,10 +10,7 @@ Whether that breaks depends on where it runs: the dev server and a reverse proxy
 
 ## Building a Target
 
-* The form is `` `${import.meta.env.BASE_URL.replace(/\/$/, "")}/login` ``, and the root target is `import.meta.env.BASE_URL` itself. `BASE_URL` may or may not end in a slash, depending on `base` and `trailingSlash`
-* The target ends in `/` where Astro's own paths do — under `trailingSlash: "always"`, or `"ignore"` with `build.format: "directory"` — except one that names a file (`/rss.xml`), which never takes the slash
-* A path taken from `Astro.url`, `context.url`, or `getActionPath()` already carries `base` and is used as is
-* Targets that keep the current page's path stay as they are: a form without `action`, a form posting to `action="?"`, a query-only target (`action={actions.createItem}`, which renders as `?_action=...`), and an island's `actions.*()` call, whose URL Astro builds from `BASE_URL`
+How to build a target is in SKILL.md (Navigation). Why its parts hold: the form strips a trailing slash because `BASE_URL` may or may not end in one, depending on `base` and `trailingSlash`. `action={actions.createItem}` renders as a query-only target (`?_action=...`), and an island's `actions.*()` call builds its URL from `BASE_URL`, so neither needs `base` added.
 
 ## The Incoming Side
 
