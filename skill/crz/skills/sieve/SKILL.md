@@ -13,7 +13,7 @@ Companion skill for [Crumple Zone Architecture](https://github.com/koji-1009/cru
 
 ## References
 
-This file holds the rules every styling task needs. Each file below holds the details for one styling method or feature: before doing what a row names, read that row's file in full and follow it as part of this skill. This table is the complete list of triggers; pointers inside the sections repeat the common ones. A row also applies to reviewing or debugging the code it names, not only to writing it. If a listed file cannot be read, say so instead of proceeding without it.
+This file holds the rules every styling task needs. Each file below holds the details for one styling method or feature: before doing what a row names, read that row's file in full and follow it as part of this skill. This table is the complete list of triggers: a link inside a section is a reminder, not a condition, and a row applies even where no section links to its file. A row also applies to reviewing or debugging the code it names, not only to writing it. If a listed file cannot be read, say so instead of proceeding without it.
 
 | File                                                       | Read before                                                                               |
 | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
