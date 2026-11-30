@@ -1,1 +1,0 @@
-crz/skills/sieve/SKILL.md

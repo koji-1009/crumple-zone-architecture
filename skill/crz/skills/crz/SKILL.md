@@ -9,6 +9,19 @@ Build healthy Astro applications with Crumple Zone Architecture. Trust the brows
 
 Prerequisite: Astro 7+. An adapter is required once anything renders on demand (a page, an Action, a Server Island).
 
+## References
+
+This file holds the rules every task needs. The details below apply only when a project or a change has the named feature: before doing what a row names, read that row's file in full and follow it as part of this skill. This table is the complete list of triggers; pointers inside the sections repeat the common ones. A row also applies to reviewing or debugging the code it names, not only to writing it. If a listed file cannot be read, say so instead of proceeding without it.
+
+| File                                                                    | Read before                                                                                                                                                                                                                 |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [references/caching.md](references/caching.md)                          | An on-demand page or Server Island opts into a shared cache; writing `Astro.cache.set()`, `routeRules`, or the cache provider's config; in a project with `routeRules` or a cached page: adding a route or Server Island, adding a cookie, session, header, or query-parameter read to a cached page or to a layout or component it renders, or enabling or changing `base` or i18n routing |
+| [references/declarative-invocation.md](references/declarative-invocation.md) | Writing a custom command (`--` value), a `command` event listener, a `click` listener on a command button, a guard that holds a dialog open, `closedby`, or a fallback for browsers below the support floor; adding a close control to a dialog that has such a guard |
+| [references/prg-with-form-actions.md](references/prg-with-form-actions.md)   | A page hosts both a layer-1 POST branch and a form Action; writing any rewrite (`Astro.rewrite()`, `context.rewrite()`, middleware `next(path)`); in a project with rewrites, adding a layer-1 POST branch or a form Action to a page a rewrite starts from or targets |
+| [references/post-navigation-messages.md](references/post-navigation-messages.md) | Adding a post-navigation message; writing an Action or POST branch that calls `setFlash`; changing `src/flash.ts`, the middleware's flash handling, or how a layout renders the message; in a project with post-navigation messages, adding a layout |
+| [references/middleware.md](references/middleware.md)                    | Creating or changing `src/middleware.ts` or `src/fetch.ts`; adding authentication; in a project with authentication, adding a route `isPublicRoute` must list (see Security Boundary, Middleware) or an Action callable without a session; adding the project's first on-demand page, Action, API route, or Server Island |
+| [references/base-path.md](references/base-path.md)                      | Setting or changing `base`, `trailingSlash`, or `build.format`; comparing `context.url.pathname` with a path                                                                                                               |
+
 ## Rendering Mode
 
 Decide per page, by one test: does the output depend on the request?
@@ -18,13 +31,7 @@ Decide per page, by one test: does the output depend on the request?
 
 Never prerender a request-dependent page, and never rebuild the request-dependence on the client (an island or script that reads the query string or fetches per-user data). A `server:defer` component is tested on its own: it always renders on demand, so a prerendered page may hold one.
 
-A shared cache (CDN) may hold a response only when its output depends on nothing in the request but the URL: a prerendered page, or an on-demand page that reads no cookie, session, or header. Per-user parts of the page move into a Server Island (see Server Islands). Every on-demand response is `Cache-Control: private, no-store` by default (see the middleware); a page that passes this test opts into sharing with `Astro.response.headers.set("Cache-Control", ...)`. Astro's route cache is a second opt-in that this default does not override (see below).
-
-This is the origin's half of the contract. It holds only when the CDN honors the origin's `Cache-Control` (no TTL rule that caches past `private` or `no-store`), keys on the full URL including the query string, and forwards to on-demand routes the cookies they read. Configuring the CDN to meet that is infrastructure, outside this skill.
-
-The same test governs Astro's route cache: `Astro.cache.set()` in code, and `routeRules` in the config, which applies `maxAge`, `swr`, and `tags` with no call. A cache hit is served before middleware runs, so neither ever covers an auth-gated route or a per-user island. A `routeRules` key is matched against the path Astro routes on (decoded, duplicate slashes collapsed, `base` removed, and locale-prefixed under domain-based i18n), not against the route that serves it, so write each key to match only paths whose routes pass the test: a dynamic segment at the root (`/[slug]`) matches every top-level route such as `/login` and `/account`, and a rest segment (`/[...path]`) also matches `/_server-islands/[name]` requests. As a backstop, the middleware opts every signed-in response and every response other than 200 out of the route cache (see the middleware); that stops a miss from being stored, never a hit already stored from being served. A signed-out 200 that still depends on the visitor — an anonymous cart in `Astro.session`, a preference cookie — passes the backstop, so only the rule itself keeps it out.
-
-The built-in memory provider keys on origin, path, and query string, with tracking parameters removed (`utm_*`, `fbclid`, `gclid`, `ref`, and the rest of its default `query.exclude`) and the remaining ones sorted, plus the values of the request headers a response names in `Vary` (a response with `Vary: Cookie` or `Vary: *` is never stored). Its `query` option (`memoryCache({ query })` from `astro/config`) is one setting for the whole app. When any route-cached page reads one of the removed parameters, set `exclude` to the default list minus the parameters pages read — `exclude` replaces the default rather than adding to it. `query: { exclude: [] }` is the simple fallback, at a cost: per-click ids such as `fbclid` and `gclid` then make every ad click a miss and a new entry that pushes real ones out of the bounded cache. An `include` list drops every parameter it does not name for every cached route, so it must name every query parameter any of them reads.
+A shared cache (CDN) may hold a response only when its output depends on nothing in the request but the URL: a prerendered page, or an on-demand page that reads no cookie, session, or header. Per-user parts of the page move into a Server Island (see Component Decisions, Server Islands). Every on-demand response, a Server Island's included, is `Cache-Control: private, no-store` by default — a default the middleware sets, so the project's first on-demand route needs it (see Security Boundary, Middleware). Astro's route cache (`Astro.cache.set()`, `routeRules`) is a second opt-in under the same test, and a cache hit there is served before middleware runs, so it never covers an auth-gated route or a per-user island. A `routeRules` key matches request paths, not routes, so a new route or Server Island can fall under an existing key. Before opting a response into either cache, and, in a project with `routeRules` or a cached page, before adding a route or Server Island or adding a cookie, session, header, or query-parameter read to a cached page or to a layout or component it renders, read [references/caching.md](references/caching.md).
 
 In this document "server" means wherever frontmatter runs — the build for a prerendered page, the request for an on-demand one. Everything that names cookies, sessions, POST, PRG, form Actions, auth, or query params applies to on-demand pages only.
 
@@ -140,11 +147,11 @@ When to use `server:defer`:
 
 Fallback design: if the Server Island fails, the fallback remains silently — no error UI, no retry. Design the fallback as content meaningful on its own, not just a loading indicator.
 
-A Server Island is its own entry point, requested separately from the page, and anyone holding its URL can request it. Middleware lets it through without the auth redirect (see Security Boundary). An island that renders non-public data checks `Astro.locals.user`, and authorization for its props, itself, and renders the signed-out state otherwise — a sign-in link in an app bar, or nothing. Encrypted props are tamper-proof, not access control.
+A Server Island is its own entry point, requested separately from the page, and anyone holding its URL can request it. Middleware lets it through without the auth redirect (see Security Boundary) — once it has the island branch; before the project's first Server Island, read [references/middleware.md](references/middleware.md). An island that renders non-public data checks `Astro.locals.user`, and authorization for its props, itself, and renders the signed-out state otherwise — a sign-in link in an app bar, or nothing. Encrypted props are tamper-proof, not access control.
 
 Per-user parts of a layout — an app bar showing the signed-in user — are one `.astro` component that reads `Astro.locals.user`, and the caller decides how it renders. The layout for auth-gated pages renders it directly: those pages are on-demand and private. The layout for prerendered or CDN-cacheable pages renders it with `server:defer`, so the page HTML depends on no user and only the island request is per-user. A form in such a component posts to an explicit on-demand URL (`<form method="POST" action="/logout">`, handled by `pages/logout.astro` with PRG), never to the current page, which may be a static file.
 
-Island responses fall under the same private default as every on-demand response (see the middleware): the island URL carries encrypted props, not the cookie, so a shared cache would serve one user's island to another. An island whose output depends on nothing but its props opts into sharing by setting its own `Cache-Control`.
+Island responses fall under the same private default as every on-demand response: the island URL carries encrypted props, not the cookie, so a shared cache would serve one user's island to another. An island opts into sharing only when its output depends on nothing but its props ([references/caching.md](references/caching.md)).
 
 Decision test:
 
@@ -199,41 +206,14 @@ Rules:
 
 * Always write `type="button"` on a command button. Inside a `<form>` it is required: with the default type the browser returns from the button's activation behavior before it ever reads `commandfor`, so the command never runs and nothing is reported. Outside a form it costs nothing and keeps one rule
 * Failures are silent by design. A `commandfor` naming no element, a command value that is neither built-in nor `--`-prefixed, and a dialog command aimed at something that is not a `<dialog>` all do nothing — no error, no event. IDs are derived from props here, so a bad interpolation fails this way
-* The command event is cancelable and does not bubble. `preventDefault()` on it cancels the built-in action, and `preventDefault()` on the button's `click` stops the command event from firing at all. Not bubbling means document-level delegation receives nothing — wire each target
-* That cancelation covers command buttons only. Esc, `<form method="dialog">`, and `close()` fire no command event, so a guard built on it lets those paths through. To hold every dismissal, close with `command="request-close"` and listen for the dialog's own `cancel` event, which Esc raises too — and keep `command="close"` and `<form method="dialog">` out of a dialog that needs guarding, since both close without raising it
-* Do not open a dialog from a script when a button opens it. `dialog.showModal()` behind a click listener is the SPA-era form: it rebuilds in JS what the button already declares, and it stays inert until that listener attaches. Write `command="show-modal"`. The script form belongs in the project-level fallback below the support floor, and the fact that such a fallback is possible is not a reason to write one by hand
+* Do not open a dialog from a script when a button opens it. `dialog.showModal()` behind a click listener is the SPA-era form: it rebuilds in JS what the button already declares, and it stays inert until that listener attaches. Write `command="show-modal"`
 * Openings that no user action triggers are the exception — an Action failing, a session about to expire, a server-sent event. There is no button to declare, so the island that owns that outcome calls `showModal()`. This stays an exception because the trigger is a program event, not an interaction
 * Dialog open/close is not state. An island holding `isOpen` moves a layer-1 construct into layer 4. The island owns dialog content only when that content needs validation, dynamic fields, or multi-step flow
 * IDs are the binding. A component rendered N times needs N unique IDs — derive them from props, the same constraint as a component `<script>` running once for N instances
 * Modal overlays use `<dialog>` + `show-modal`. Non-modal ones (menus, user-triggered toasts, hint panels) use `popover` + `popovertarget` or `command="toggle-popover"`. Accordions and disclosure use `<details>` / `<details name>`. Never build any of these from a `div` plus class toggling
-* `closedby="any"` (light dismiss) is not Baseline. Add it as an enhancement and always keep an explicit close control
-* Behavior with no built-in command is a custom command, not a click listener on the button. The name starts with `--`, and the browser dispatches a `CommandEvent` on the target
-* The support floor decides the fallback, not the calendar. `command` / `commandfor` shipped in every engine in 2025-12, so a project serving current browsers takes it as-is. Where the floor reaches older versions, add one feature-detected fallback script at the layout level (`'command' in HTMLButtonElement.prototype`) — one project-wide crumple zone, never per-component wiring, deleted when the floor clears
-
-Custom commands:
-
-```astro
----
-const { token } = Astro.props;
-const fieldId = `token-${token.id}`;
----
-<button type="button" command="--copy" commandfor={fieldId}>Copy</button>
-<output id={fieldId} data-token-field>{token.value}</output>
-
-<script>
-  document.querySelectorAll("[data-token-field]").forEach((field) => {
-    field.addEventListener("command", (event) => {
-      if (event.command === "--copy") {
-        navigator.clipboard.writeText(field.textContent ?? "");
-      }
-    });
-  });
-</script>
-```
-
-* The listener goes on the target, so the script belongs to the target's component — not the button's. This is the same rule as behavior living with the markup it drives
-* `event.command` distinguishes several commands on one target, replacing a set of separate click listeners. `event.source` identifies which button was pressed, so multiple triggers for one target need no extra wiring
-* The listener is still ordinary JS, so this variant carries the same "inert until the script runs" gap as any listener. The gain is the binding and the wiring, not the removal of the gap
+* Behavior with no built-in command is a custom command, not a click listener on the button. The name starts with `--`, and the browser dispatches a `CommandEvent` on the target, where its listener lives ([references/declarative-invocation.md](references/declarative-invocation.md))
+* `command` / `commandfor` shipped in every engine in 2025-12, so a project serving current browsers takes it as-is. Where the support floor reaches older versions, the fallback is one project-wide script ([references/declarative-invocation.md](references/declarative-invocation.md)), never per-component wiring
+* Guarding a dialog against dismissal or adding a close control to a guarded dialog, listening for the `command` event, a `click` listener on a command button (its `preventDefault()` cancels the command), and light dismiss (`closedby`) each carry rules in [references/declarative-invocation.md](references/declarative-invocation.md)
 
 ### Script Behavior
 
@@ -351,78 +331,16 @@ const item = await getItem(id);
 </form>
 ```
 
-The form has no fields: the target is in the URL, and the session cookie identifies the user. Anything the POST does read from the body is validated before use, like any other entry point.
+The form has no fields: the target is in the URL, and the session cookie identifies the user. Anything the POST does read from the body is validated before use, like any other entry point. `setFlash` is the post-navigation message helper (below); before writing a branch that calls it, read [references/post-navigation-messages.md](references/post-navigation-messages.md).
 
-A page that hosts a layer-1 POST branch and a form Action (an inline rename form on the item page, say) receives both as POSTs to its own path: the form Action adds `?_action=`, and Astro runs the Action and then renders that page with the same POST request. So the branch tests for a POST that names no Action, not for `POST` alone, which would run the delete as well. On such a page the layer-1 form posts to `action="?"`: the page's own path exactly as the browser has it, with an empty query. A form without `action` posts to the document URL, query included, and after a form Action renders in place that URL still carries `?_action=` — the delete would re-run that Action and be skipped. `Astro.url.pathname` is no substitute: it is Astro's decoded copy (a literal `%` or `\` in an id does not survive as a target), and after a rewrite it names the rewrite target rather than the page the user is on. A rewrite of a form-Action POST — `Astro.rewrite()`, `context.rewrite()`, or middleware `next(path)` — never targets a page with a layer-1 POST branch unless the target keeps `?_action=`: the rewritten request keeps the POST and body but takes the target's URL, so the branch would run.
+The test for a POST that names no Action, and `action="?"` on the form, are what keep the branch correct on a page that also hosts a form Action. The self-posting form targets `action="?"`, not `Astro.url.pathname`: that is Astro's decoded copy, so an id containing `%` or `\` posts to a different path. Read [references/prg-with-form-actions.md](references/prg-with-form-actions.md) before a page hosts both, before writing any rewrite, and, in a project with rewrites, before adding a layer-1 POST branch or a form Action to a page a rewrite starts from or targets.
 
 Action definition:
 
 * `accept: "form"` — for `<form>` submissions (layer 2). Prefer this
 * `accept: "json"` — for programmatic calls from islands (layer 3). Use when the island constructs the payload without a form element
 
-Client feedback (crumple zone):
-
-1. Submission starts → disable button, show progress
-2. Success → reconstruct from canonical sources:
-   * `window.location.reload()` — redisplay the same page
-   * `window.location.assign(url)` — move to another page
-   * To confirm the outcome on the page the user lands on, use a post-navigation message (below)
-3. Failure → re-enable button, show error
-
-If feedback breaks, the action still completes or fails correctly on the server.
-
-Post-navigation messages (toast, snackbar):
-
-The typical case: the user saves, lands on the saved item's page, and sees "Saved." once. The server side of the mutation writes a message key into a one-shot cookie, the navigation carries it, middleware reads it on the next page request and deletes it once a page has rendered, and the layout renders the message. One module owns the keys and the cookie:
-
-```typescript
-// src/flash.ts
-import type { AstroCookies } from "astro";
-
-const FLASH_MESSAGES = {
-  "item-saved": "Saved.",
-  "item-deleted": "Deleted.",
-} as const;
-
-export type FlashKey = keyof typeof FLASH_MESSAGES;
-
-// __Host-: the browser accepts the cookie only with Secure, Path=/ and no Domain
-const COOKIE = "__Host-flash";
-const SCOPE = { path: "/", secure: true } as const;
-
-export function setFlash(cookies: AstroCookies, key: FlashKey) {
-  cookies.set(COOKIE, key, { ...SCOPE, httpOnly: true, sameSite: "lax", maxAge: 60 });
-}
-
-export function readFlash(cookies: AstroCookies) {
-  return cookies.get(COOKIE)?.value;
-}
-
-export function clearFlash(cookies: AstroCookies) {
-  cookies.delete(COOKIE, SCOPE);
-}
-
-export function flashMessage(key: string | undefined) {
-  return key && Object.hasOwn(FLASH_MESSAGES, key)
-    ? FLASH_MESSAGES[key as FlashKey]
-    : undefined;
-}
-```
-
-The Action handler sets the key once the outcome is decided, and returns what the caller needs to navigate:
-
-```typescript
-// src/actions/index.ts — createItem, with `import { setFlash } from "../flash"`
-handler: async (input, context) => {
-  const user = context.locals.user;
-  if (!user) throw new ActionError({ code: "UNAUTHORIZED" });
-  const item = await saveItem(input, user);
-  setFlash(context.cookies, "item-saved");
-  return { id: item.id };
-},
-```
-
-The caller navigates on success. A form Action (layer 2) renders the page in the POST response, so the page redirects; an island (layer 3) assigns:
+A form Action (layer 2) renders the page in the POST response, so on success the page redirects, and an error renders in place:
 
 ```astro
 ---
@@ -438,72 +356,25 @@ if (result && !result.error) return Astro.redirect(`/items/${result.data.id}`);
 </form>
 ```
 
-```typescript
-// island wrapper
-const { data, error } = await actions.createItem(formData);
-if (error) return showError(error);
-window.location.assign(`/items/${data.id}`);
-```
+An island (layer 3) calls `const { data, error } = await actions.createItem(formData)`, shows `error` in place, and on success navigates: `` window.location.assign(`/items/${data.id}`) ``.
 
-```typescript
-// middleware.ts — in `auth`, after the auth redirect, replacing the final `return next()`
-// (imports readFlash and clearFlash from "./flash")
-const headers = context.request.headers;
-const dest = headers.get("sec-fetch-dest");
-const isPageRequest =
-  context.request.method === "GET" &&
-  (dest === null || dest === "document") &&
-  !headers.has("sec-purpose");
-const flash = isPageRequest ? readFlash(context.cookies) : undefined;
-context.locals.flash = flash;
+Client feedback (crumple zone):
 
-const response = await next();
-const redirected = response.status >= 300 && response.status < 400;
-if (flash && !redirected) {
-  clearFlash(context.cookies);
-  // This response carries one user's message: keep it out of shared caches.
-  response.headers.set("Cache-Control", "private, no-store");
-  if (context.cache?.enabled) context.cache.set(false);
-}
-return response;
-```
+1. Submission starts → disable button, show progress
+2. Success → reconstruct from canonical sources:
+   * `window.location.reload()` — redisplay the same page
+   * `window.location.assign(url)` — move to another page
+   * To confirm the outcome on the page the user lands on, use a post-navigation message (below)
+3. Failure → re-enable button, show error
 
-```astro
----
-// shared/layout/Layout.astro
-import { flashMessage } from "../../flash";
-const message = flashMessage(Astro.locals.flash);
----
-{message && <p role="status" class="flash">{message}</p>}
-```
+If feedback breaks, the action still completes or fails correctly on the server.
 
-A message the user must acknowledge — a failure reported after a redirect, a warning — takes the dismissible variant. The popover renders in the top layer, above every stacking context, and its close button is declarative:
+Post-navigation messages (toast, snackbar):
 
-```astro
-{message && (
-  <div id="flash" popover="manual" role="status">
-    <p>{message}</p>
-    <button type="button" popovertarget="flash" popovertargetaction="hide">Close</button>
-  </div>
-)}
-
-<script>
-  document.getElementById("flash")?.showPopover();
-</script>
-```
-
-* A popover stays hidden until shown, and no attribute opens one on load, so the variant costs one line of layout script — the same exception as other openings no user action triggers. If the script does not run, only the message is lost
-* `popover="manual"`, not `auto`: an auto popover closes when the user opens a menu or any other auto popover, and on any outside click
+The typical case: the user saves, lands on the saved item's page, and sees "Saved." once. The server side of the mutation writes a message key into a one-shot cookie (`setFlash` in `src/flash.ts`), the navigation carries it, middleware reads it on the next page request and deletes it once a page has rendered, and the layout renders the message as server HTML. Before adding one, or in a project that has them before adding a layout or changing how a layout renders the message, read [references/post-navigation-messages.md](references/post-navigation-messages.md). These rules hold wherever a project has one:
 
 * An Action that calls `setFlash` is a navigate-on-success Action, the same way an endpoint that redirects is. Its callers follow the navigation it implies — a redirect (layer 2) or `assign()` / `reload()` (layer 3). A caller that stays on the page shows the outcome in place and calls an Action that sets no flash; calling a navigate-on-success Action without navigating breaks its contract, and the message surfaces on a later, unrelated page
-* The page a navigate-on-success Action lands on is on-demand and never served from a shared cache. A prerendered or cached response (a CDN or Astro's route cache) never reaches the middleware, so the cookie waits and surfaces on the next page that does. The response that renders the message is forced to `private, no-store` and opted out of Astro's route cache, even on a page that opted into sharing, so no shared cache stores one user's message. Both are needed: `Astro.cache.set()` and `routeRules` write the provider's CDN cache header after the middleware returns — `CDN-Cache-Control` for the memory provider, which reads and strips it, or a platform header such as `Netlify-CDN-Cache-Control` for a CDN provider — and `Cache-Control` does not override it
-* The cookie carries a key, never the message text. `FlashKey` makes a setter naming a missing key a type error. The reader checks with `Object.hasOwn`, so a tampered cookie can only pick a message the app already has (a plain lookup would also match inherited keys such as `constructor`), and the rendered text is never user-controlled
-* The `__Host-` prefix keeps a sibling subdomain from planting the cookie. The browser also rejects a deletion that lacks `Secure` or `Path=/`, so set and clear share one scope inside `flash.ts` — a mismatched clear leaves the message showing on every page until it expires. WebKit does not accept a `__Host-` cookie on `http://localhost`, so a dev server on plain HTTP loses the message in Safari; serve dev over HTTPS when testing it there
-* Delete in middleware, after `next()`, and only when the response is not a redirect. A redirect — the auth redirect, or `Astro.redirect` in a page — passes the cookie on to the page that finally renders. Cookies set after `next()` still reach the response headers. Declare `flash` on `App.Locals`
-* Read on page requests only. An island's Action call, a Server Island fetch, or a speculative prefetch (`Sec-Purpose`) would otherwise take the message before the page that should show it. A missing `Sec-Fetch-Dest` header counts as a page request; in browsers below the floor that omit it, a prefetch can take the message
-* The default message is server HTML. Placement and fade-out are CSS. No island, no client state, no script — a `role="status"` paragraph is visible as parsed, which a popover is not
-* `Astro.session` carries result data across a PRG redirect; the flash cookie carries only the outcome message, and needs no session driver
-* If the cookie is lost, only the message is missing — the outcome was decided before the navigation. The cookie belongs to the browser, not the tab, so the message can also appear in another tab's next page, and a back navigation can show it again from cache
+* The page a navigate-on-success Action lands on is on-demand and never served from a shared cache or Astro's route cache. A prerendered or cached response never reaches the middleware, so the cookie waits and the message surfaces on a later, unrelated page
 * An outcome shown without a navigation (a form Action's validation error, an island's Action returning an error) is displayed in place, not through the cookie. A failure that still ends in a navigation (a layer-1 POST that redirects either way) sets its own key the same way
 
 View/Wrapper separation — when an island calls Actions, separate View from integration:
@@ -540,108 +411,22 @@ Forbidden:
 
 Browser-native APIs (Geolocation, Chrome AI, Web Speech) belong to the HTML/Browser API layer. Browser choice is the user's responsibility.
 
-Middleware:
+Middleware (`src/middleware.ts`, on-demand projects) is two policies in sequence:
 
-```typescript
-import { defineMiddleware, sequence } from "astro:middleware";
-import { actions, getActionContext, getActionPath } from "astro:actions";
+* Cache policy — every on-demand response that set no `Cache-Control` gets `private, no-store`, and a signed-in response or any response other than 200 is opted out of Astro's route cache
+* Auth (only when authentication is required) — resolves `Astro.locals.user` from the session cookie; on a signed-out request, gates every Action call whose Action is not in the `PUBLIC_ACTIONS` allowlist (401 to an RPC call, a redirect to a form POST); passes API routes and Server Islands through to their own checks; redirects a signed-out page request whose route is not in the `isPublicRoute` allowlist; and fails the build when a prerendered route is not in it. `isPublicRoute` lists every prerendered route, the error pages `/404` and `/500`, public on-demand pages such as `/login`, and framework routes a signed-out visitor uses such as `/_image`
 
-// On-demand responses are private unless the page or island opted into sharing.
-const cachePolicy = defineMiddleware(async (context, next) => {
-  const response = await next();
-  if (!context.isPrerendered && !response.headers.has("Cache-Control")) {
-    response.headers.set("Cache-Control", "private, no-store");
-  }
-  // Astro's route cache writes the provider's CDN cache header after this returns. Whatever
-  // cache.set() or routeRules asked for, it never stores a signed-in response or anything
-  // but a 200 (redirects, errors): those depend on more than the URL. `cache` is absent
-  // when a src/fetch.ts pipeline leaves out cache().
-  if (context.cache?.enabled && (context.locals.user || response.status !== 200)) {
-    context.cache.set(false);
-  }
-  return response;
-});
+Both allowlists are compared exactly with what Astro resolved (`context.routePattern`, the address Astro's client generates for the Action), never with a decoded, trimmed, or prefix-matched copy of the URL, so a forgotten route or Action fails closed. Read [references/middleware.md](references/middleware.md) before writing or changing middleware, before adding a route or Action that must be public, and before adding the project's first on-demand page, Action, API route, or Server Island: middleware has a branch only for the kinds of route the project already has. A middleware rewrite (`next(path)`) also needs [references/prg-with-form-actions.md](references/prg-with-form-actions.md).
 
-// Actions callable without a session.
-const PUBLIC_ACTIONS = [actions.auth.login];
-
-// A call is public only when it addresses a public Action exactly as Astro's own client
-// does: the RPC path from getActionPath(), the form name from the Action's query string.
-// Only the client's exact spelling is public. Astro's own lookup accepts more (it trims a
-// trailing slash and decodes each key), and every such spelling is gated here.
-function isPublicAction(calledFrom: "rpc" | "form", name: string, pathname: string): boolean {
-  return PUBLIC_ACTIONS.some((publicAction) =>
-    calledFrom === "rpc"
-      ? pathname === getActionPath(publicAction)
-      : name === new URLSearchParams(String(publicAction)).get("_action"),
-  );
-}
-
-const auth = defineMiddleware(async (context, next) => {
-  // Prerendered pages are built without a request: no cookies, no headers, no auth.
-  // An auth-gated page marked prerendered fails the build instead of shipping its content.
-  if (context.isPrerendered) {
-    if (!isPublicRoute(context.routePattern)) {
-      throw new Error(`Auth-gated page is prerendered: ${context.routePattern}`);
-    }
-    return next();
-  }
-
-  const session = context.cookies.get("session")?.value;
-  context.locals.user = session ? await resolveUser(session) : null;
-
-  // Astro runs an Action on any on-demand route (never a prerendered one, which returned
-  // above): an RPC call on "/_actions/[...path]", a form Action as a POST with "?_action="
-  // to any page or endpoint. Gate the Action itself, before the early returns below.
-  // An RPC call gets a 401 the client reads as an ActionError; a redirect would hand it
-  // the login page's HTML.
-  const { action } = getActionContext(context);
-  if (
-    action &&
-    !context.locals.user &&
-    !isPublicAction(action.calledFrom, action.name, context.url.pathname)
-  ) {
-    return action.calledFrom === "rpc"
-      ? Response.json({ type: "AstroActionError", code: "UNAUTHORIZED" }, { status: 401 })
-      : context.redirect("/login");
-  }
-  if (context.routePattern === "/_actions/[...path]") return next();
-
-  // API routes and Server Islands are entry points that check context.locals.user
-  // themselves. No redirect: an API route returns an HTTP status; the browser follows a
-  // redirect from an island request and swaps the login page into the island.
-  // ("/_server-islands/[name]" is Astro's internal route for island requests.)
-  if (context.routePattern.startsWith("/api/")) return next();
-  if (context.routePattern === "/_server-islands/[name]") return next();
-
-  if (!context.locals.user && !isPublicRoute(context.routePattern)) {
-    return context.redirect("/login");
-  }
-
-  return next();
-});
-
-export const onRequest = sequence(cachePolicy, auth);
-```
-
-Keep each early return only when the project has that kind of route: the `isPrerendered` guard with prerendered pages, the Action gate, the `/_actions/` branch, `PUBLIC_ACTIONS`, `isPublicAction`, and the `astro:actions` import with Actions, the `/api/` branch with API routes, the island branch with Server Islands.
-
-`isPublicRoute` is an allowlist of route patterns, compared exactly with `context.routePattern` — the pattern of the route Astro serves (`/blog/[slug]`), not the request URL. It covers every prerendered route — including feeds — the error pages `/404` and `/500` (an on-demand error page passes through middleware under its own pattern, whichever route failed), public on-demand pages such as `/login`, and the framework routes a signed-out visitor uses, such as `/_image`. `PUBLIC_ACTIONS` is the allowlist of Actions callable without a session, as `actions.*` references, so a misspelled entry is a type error; their keys are plain identifiers. `isPublicAction` compares the call with the address Astro's own client generates for each of them — `getActionPath()` carries `base` and the trailing slash Astro's config adds — and accepts only an exact match. Astro normalizes the request before middleware sees it — `context.url.pathname` has had `decodeURI` applied until stable and duplicate slashes collapsed, and the form name comes from `searchParams` — so a spelling that normalizes to the client's address is the same public Action. Astro's Action lookup then accepts still more spellings (it trims a trailing slash and decodes each key); those are gated, which is the intended fail-closed side. Never decode, trim, or prefix-match these values further to decide auth: `context.url.pathname` still carries `base` and the trailing slash as sent and says nothing about which route matched, and a rewritten copy reimplements Astro's own resolution and can drift from the route or Action that actually runs. Any other route or Action is gated, so a forgotten one fails closed.
-
-Advanced routing (`src/fetch.ts`):
-
-* `src/fetch.ts` is a reserved filename. Creating it replaces Astro's default request pipeline entirely — its default export, a `{ fetch }` object, must call the `astro()` handler (or compose `astro/fetch` handlers), otherwise middleware, Actions, and page rendering never run and every route breaks
-* Do not create this file by default. Use it only for cross-cutting infrastructure that middleware cannot express (structured logging around pipeline phases, tracing, Hono interop), and always delegate to `astro()`
-* Auth and authorization stay in middleware. Do not move them into `fetch.ts` — one visible security boundary, not two
-* A composed pipeline calls `actions()` only inside the `next` callback of `middleware()`, as `astro()` does; with `astro/hono`, `actions()` is registered after `middleware()`. Run before `middleware()`, it executes RPC and form Actions ahead of the auth gate
+`src/fetch.ts` is a reserved filename: creating it replaces Astro's whole request pipeline, so middleware, Actions, and pages run only if it delegates to `astro()`. Do not create it by default, and never move auth into it; read [references/middleware.md](references/middleware.md) before creating it.
 
 ## Navigation
 
 Do not add `<ClientRouter />` — it converts the MPA into an SPA at runtime, reintroducing the client-side routing layer this architecture minimizes.
 
-Build every target written as a literal path from the site root from `import.meta.env.BASE_URL`, whatever `base` is today. The examples write them from the site root for brevity (`/login`, `action="/logout"`, `Astro.redirect("/items")`, `window.location.assign("/items/...")`), which holds only while `base` is `/`: `Astro.redirect` and `context.redirect` send `Location` exactly as given, and the browser resolves a target that starts with `/` against the origin, so once `base` changes, a hard-coded target points outside `base`. Whether that breaks depends on where it runs: the dev server and a reverse proxy that forwards only `base` to the app answer it with a 404 or another site, and prerendered pages live only under `base`, but an on-demand route on an adapter that receives every path still matches it, because Astro also matches a path without `base`. The bug can then pass in production and surface only behind a proxy or in dev. A path taken from `Astro.url`, `context.url`, or `getActionPath()` already carries `base` and is used as is. The form is `` `${import.meta.env.BASE_URL.replace(/\/$/, "")}/login` ``, and the root target is `import.meta.env.BASE_URL` itself (`BASE_URL` may or may not end in a slash, depending on `base` and `trailingSlash`). The target ends in `/` where Astro's own paths do — under `trailingSlash: "always"`, or `"ignore"` with `build.format: "directory"` — except one that names a file (`/rss.xml`), which never takes the slash. Targets that keep the current page's path stay as they are: a form without `action`, a form posting to `action="?"`, a query-only target (`action={actions.createItem}`, which renders as `?_action=...`), and an island's `actions.*()` call, whose URL Astro builds from `BASE_URL`.
+Build every target written as a literal path from the site root from `import.meta.env.BASE_URL`, whatever `base` is today: `` `${import.meta.env.BASE_URL.replace(/\/$/, "")}/login` ``, and `import.meta.env.BASE_URL` itself for the root. The examples in this skill write root paths (`/login`, `Astro.redirect("/items")`) for brevity, which holds only while `base` is `/`, and a hard-coded root target can pass in production and break only behind a proxy or in dev. The target ends in `/` where Astro's own paths do — under `trailingSlash: "always"`, or `"ignore"` with `build.format: "directory"` — except one that names a file (`/rss.xml`). A path taken from `Astro.url`, `context.url`, or `getActionPath()` already carries `base` and is used as is, and targets that keep the current page's path stay as they are (a form without `action`, `action="?"`, `action={actions.createItem}`, an island's `actions.*()` call).
 
-The incoming side is the opposite: `context.url.pathname` keeps `base`, while route patterns never include it. The middleware therefore decides on `context.routePattern` (see Security Boundary), and compares `context.url.pathname` only with a value that already carries `base` (`getActionPath()`). A check written against root paths on `context.url.pathname` would treat `/app/login` as gated, and once the redirect target carries `base`, redirect it to itself.
+On the incoming side `context.url.pathname` keeps `base` and route patterns never include it, so decide on `context.routePattern`, never on a root path compared with `context.url.pathname`. Read [references/base-path.md](references/base-path.md) before setting or changing `base`, `trailingSlash`, or `build.format`, or comparing `context.url.pathname` with a path. In a project with `routeRules` or a cached page, a `base` or i18n routing change also needs [references/caching.md](references/caching.md): `routeRules` keys match the routed path.
 
 ## Project Structure
 
@@ -717,3 +502,5 @@ After applying CRZ principles, review every change against these checks before f
    * For each island, list every `useState` call. Can each value be a server prop, URL query param, HTML attribute, CSS rule, declarative invoker (`command` / `commandfor`, `popovertarget`, `<details>`), or `<script>` DOM call? If yes for all values, the island should be an `.astro` component. An `isOpen` boolean is answered by the invoker wherever a button opens the dialog, which is the usual case.
 7. Document consistency check
    * Does the change add, remove, or rename a feature, route, or component? If yes, verify that CLAUDE.md, PROJECT.md, and any other project documentation reflect the current state. Deleted features must be removed from documentation.
+8. Reference check
+   * Go through every row of the References table. For each row the change meets, confirm the file was read and the change follows it. A row met but not read is a finding, even when the code works.
