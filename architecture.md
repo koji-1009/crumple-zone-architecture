@@ -118,7 +118,7 @@ Backend APIs / DB
 Under this structure, even if XSS occurs:
 
 * HttpOnly cookies cannot be read by JS
-* SameSite cookies are not sent to foreign origins
+* `SameSite=Lax` cookies are not attached to requests another site initiates, except top-level GET navigations
 * API keys reside on the server and do not leak
 * UI components never received auth credentials in the first place
 

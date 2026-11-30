@@ -286,7 +286,7 @@ const saved = Astro.cookies.get("theme")?.value;
 const current = saved === "light" || saved === "dark" ? saved : "system";
 ---
 <form method="POST" action="/theme">
-  <input type="hidden" name="back" value={Astro.url.pathname + Astro.url.search} />
+  <input type="hidden" name="back" value={encodeURI(Astro.url.pathname) + Astro.url.search} />
   <button name="theme" value="light" aria-pressed={String(current === "light")}>Light</button>
   <button name="theme" value="dark" aria-pressed={String(current === "dark")}>Dark</button>
   <button name="theme" value="system" aria-pressed={String(current === "system")}>System</button>

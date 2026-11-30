@@ -170,8 +170,6 @@ Island verification — before writing an island, confirm each hook is necessary
 
 If all state values are replaceable, the island is unnecessary — rewrite as `.astro` component or `<script>`.
 
-For the fuller decision model including navigation-first evaluation, see architecture.md section 5.1.
-
 ### Declarative Invocation
 
 Before reaching for `<script>` or an island, check whether markup already carries the behavior. `command` / `commandfor` binds a `<button>` to a target element by ID, and the browser handles activation, focus, top layer, and Esc.
@@ -248,8 +246,6 @@ const fieldId = `token-${token.id}`;
 * A component's `<script>` runs once per page even when the component renders N times. Wire with `querySelectorAll` or `data-*` lookups and per-element listeners — never assume a single instance
 * Pass server values to a script through `data-*` attributes on the element it drives and read them from its `dataset` — the value stays declared in markup, each instance carries its own, and the script stays bundled
 * The moment a behavior needs local state, it becomes an island (see decision test) — split the markup, not the script
-
-For the reasoning behind granularity and behavior locality, see architecture.md section 5.5.
 
 ## Pages and Data
 
@@ -596,8 +592,9 @@ const auth = defineMiddleware(async (context, next) => {
 
   // Astro runs an Action on any on-demand route (never a prerendered one, which returned
   // above): an RPC call on "/_actions/[...path]", a form Action as a POST with "?_action="
-  // to any page or endpoint. Gate the Action itself, before the early returns below. An RPC call gets a 401 the client reads as an ActionError; a
-  // redirect would hand it the login page's HTML.
+  // to any page or endpoint. Gate the Action itself, before the early returns below.
+  // An RPC call gets a 401 the client reads as an ActionError; a redirect would hand it
+  // the login page's HTML.
   const { action } = getActionContext(context);
   if (
     action &&
@@ -633,7 +630,7 @@ Keep each early return only when the project has that kind of route: the `isPrer
 
 Advanced routing (`src/fetch.ts`):
 
-* `src/fetch.ts` is a reserved filename. Creating it replaces Astro's default request pipeline entirely — the exported `fetch()` must call the `astro()` handler (or compose `astro/fetch` handlers), otherwise middleware, Actions, and page rendering never run and every route breaks
+* `src/fetch.ts` is a reserved filename. Creating it replaces Astro's default request pipeline entirely — its default export, a `{ fetch }` object, must call the `astro()` handler (or compose `astro/fetch` handlers), otherwise middleware, Actions, and page rendering never run and every route breaks
 * Do not create this file by default. Use it only for cross-cutting infrastructure that middleware cannot express (structured logging around pipeline phases, tracing, Hono interop), and always delegate to `astro()`
 * Auth and authorization stay in middleware. Do not move them into `fetch.ts` — one visible security boundary, not two
 * A composed pipeline calls `actions()` only inside the `next` callback of `middleware()`, as `astro()` does; with `astro/hono`, `actions()` is registered after `middleware()`. Run before `middleware()`, it executes RPC and form Actions ahead of the auth gate
