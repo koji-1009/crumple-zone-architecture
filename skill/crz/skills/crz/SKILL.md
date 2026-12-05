@@ -413,7 +413,36 @@ Middleware (`src/middleware.ts`, on-demand projects) holds a cache policy (the `
 
 Do not add `<ClientRouter />` — it converts the MPA into an SPA at runtime, reintroducing the client-side routing layer this architecture minimizes. Whether to animate the change between pages is the project's decision, not this skill's: do not add one unasked. A project that wants it uses the browser's cross-document view transitions (`@view-transition { navigation: auto; }`), not `<ClientRouter />`.
 
-Build every target written as a literal path from the site root from `import.meta.env.BASE_URL`, whatever `base` is today: `` `${import.meta.env.BASE_URL.replace(/\/$/, "")}/login` ``, and `import.meta.env.BASE_URL` itself for the root. The examples in this skill write root paths (`/login`, `Astro.redirect("/items")`) for brevity, which holds only while `base` is `/`, and a hard-coded root target can pass in production and break only behind a proxy or in dev. The target ends in `/` where Astro's own paths do — under `trailingSlash: "always"`, or `"ignore"` with `build.format: "directory"` — except one that names a file (`/rss.xml`). A path taken from `Astro.url`, `context.url`, or `getActionPath()` already carries `base` and is used as is, and targets that keep the current page's path stay as they are (a form without `action`, `action="?"`, `action={actions.createItem}`, an island's `actions.*()` call).
+Build every target written as a literal path from the site root with `withBase()` from `src/shared/lib/with-base.ts`, whatever `base` is today: `withBase("/login")`, `withBase("/items?page=2")`, `withBase("/")` for the root. The examples in this skill write root paths (`/login`, `Astro.redirect("/items")`) for brevity, which holds only while `base` is `/`, and a hard-coded root target can pass in production and break only behind a proxy or in dev. A path taken from `Astro.url`, `context.url`, or `getActionPath()` already carries `base` and is used as is, and targets that keep the current page's path stay as they are (a form without `action`, `action="?"`, `action={actions.createItem}`, an island's `actions.*()` call).
+
+`withBase()` is the only place that joins `base` and a path, and the only place that decides the trailing `/`: the target ends in `/` where Astro's own paths do — under `trailingSlash: "always"`, or `"ignore"` with `build.format: "directory"` — except one that names a file (`/rss.xml`), and the root is `base` itself. It reads the config from `astro:config/client` (Astro 5.7+), so frontmatter, middleware, Actions, and islands share it. What each combination of `base`, `trailingSlash`, and `build.format` produces is in [references/base-path.md](references/base-path.md).
+
+```ts
+// src/shared/lib/with-base.ts
+import { base, build, trailingSlash } from "astro:config/client";
+
+const withoutSlash = (path: string) => (path.endsWith("/") ? path.slice(0, -1) : path);
+
+// base follows trailingSlash ("/docs/" under "always", "/docs" under "never");
+// under "ignore" it may end in "/" or not, so it is normalized here once.
+const prefix = withoutSlash(base);
+const endsInSlash =
+  trailingSlash === "always" || (trailingSlash === "ignore" && build.format === "directory");
+
+/** Joins `base` and a path written from the site root, e.g. "/login" or "/items?page=2". */
+export function withBase(path: string): string {
+  const cut = path.search(/[?#]/);
+  const written = cut === -1 ? path : path.slice(0, cut);
+  const suffix = cut === -1 ? "" : path.slice(cut);
+  const pathname = withoutSlash(written);
+  // The root is base itself: the dev server answers "/docs" with a 404 when base is "/docs/".
+  if (pathname === "") return base + suffix;
+  // A dotted last segment names a file unless the caller wrote the trailing "/" (a page such as "/releases/v1.2/").
+  const namesFile = !written.endsWith("/") && /\.[^/]+$/.test(pathname);
+  const end = endsInSlash && !namesFile ? "/" : "";
+  return `${prefix}${pathname}${end}${suffix}`;
+}
+```
 
 On the incoming side `context.url.pathname` keeps `base` and route patterns never include it, so decide on `context.routePattern`, never on a root path compared with `context.url.pathname`.
 
