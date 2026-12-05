@@ -413,41 +413,54 @@ Middleware (`src/middleware.ts`, on-demand projects) holds a cache policy (the `
 
 Do not add `<ClientRouter />` — it converts the MPA into an SPA at runtime, reintroducing the client-side routing layer this architecture minimizes. Whether to animate the change between pages is the project's decision, not this skill's: do not add one unasked. A project that wants it uses the browser's cross-document view transitions (`@view-transition { navigation: auto; }`), not `<ClientRouter />`.
 
-Build every target written as a literal path from the site root with `route()` from `src/shared/lib/route.ts`, whatever `base` is today: `route(["login"])`, `route(["items", item.id])`, `route(["items"], { search: { page: "2" } })`, `route([])` for the root, `route(["rss.xml"], { file: true })` for a file. The examples in this skill write root paths (`/login`, `Astro.redirect("/items")`) for brevity, which holds only while `base` is `/`, and a hard-coded root target can pass in production and break only behind a proxy or in dev. A path taken from `Astro.url`, `context.url`, or `getActionPath()` already carries `base` and is used as is, and targets that keep the current page's path stay as they are (a form without `action`, `action="?"`, `action={actions.createItem}`, an island's `actions.*()` call).
+Every project sets `trailingSlash` to `"always"` or `"never"` in `astro.config`, never leaving Astro's default `"ignore"`, which answers every page at two URLs. Which of the two is the project's decision, not this skill's: ask when it is not settled, and in an existing project keep the form its public URLs already use, since switching changes them. `build.format` follows Astro's pairing — `"directory"` with `"always"`, `"file"` with `"never"` — except where the adapter sets it (Vercel forces `"directory"`). `route()` throws at import under `"ignore"`. The consequences of each setting are in [references/base-path.md](references/base-path.md).
 
-`route()` takes the path as segments, never as a path string, and checks each one against an allowlist of characters with no meaning in a URL, so no value can add a `/`, a dot segment, or a host, and the check is in the helper rather than left to each call site. It resolves the segments against `import.meta.env.BASE_URL` with the URL API, sets the query through `searchParams`, and adds the trailing `/` by Astro's own rule from `astro:config/client` (Astro 5.7+). It takes no current URL and returns only the path and query, so the same call works in frontmatter, middleware, endpoints, and an island wrapper, which is rendered on the server first. An Action has no `redirect`: it returns the id, and the page or island wrapper builds the target. `route.ts` imports an `astro:` module, which only Astro's Vite setup resolves, so it is called from pages, middleware, endpoints, and island wrappers, and a pure React view receives the target as a prop. A dynamic segment's format is also checked where it enters the system — Action input, `Astro.params`, a backend response — so a bad value becomes a 400 or 404 there; `route()` throwing is the fail-closed backstop. A value with no fixed format, such as a search term, goes in `search`. Why each part holds is in [references/base-path.md](references/base-path.md).
+Build every target written as a literal path from the site root with `route()` from `src/shared/lib/route.ts`, whatever `base` is today: `route(["login"])`, `route(["items", item.id])`, `route(["items"], { search: { page: "2" } })`, `route([])` for the root, `route(["rss.xml"], { file: true })` for a file. The examples in this skill write root paths (`/login`, `Astro.redirect("/items")`) as shorthand for the `route()` call; written literally they lack `base` and, under `"always"`, the trailing `/`, which is a 404 page in dev and a redirect in production. A path taken from `Astro.url` or `context.url` on an on-demand page, or from `getActionPath()`, already carries `base` and is used as is (a prerendered page under `build.format: "file"` sees `.html` in `Astro.url` at build), and targets that keep the current page's path stay as they are (a form without `action`, `action="?"`, `action={actions.createItem}`, an island's `actions.*()` call).
+
+`route()` takes the path as segments, never as a path string, and checks each one against an allowlist of characters with no meaning in a URL, so no value can add a `/`, a dot segment, or a host, and the check is in the helper rather than left to each call site. It puts `base`'s own segments, read from the parsed `import.meta.env.BASE_URL`, before the caller's and resolves them with the URL API against a placeholder origin, sets the query through `searchParams`, and ends a page target in `/` exactly when `trailingSlash` is `"always"`. It takes no current URL and returns only the path and query, so the same call works in frontmatter, middleware, endpoints, and an island wrapper, which is rendered on the server first. An Action has no `redirect`: it returns the id, and the page or island wrapper builds the target. `route.ts` imports an `astro:` module, which only Astro's Vite setup resolves, so it is called from pages, middleware, endpoints, and island wrappers, and a pure React view receives the target as a prop. A dynamic segment's format is also checked where it enters the system — Action input, `Astro.params`, a backend response — so a bad value becomes a 400 or 404 there; `route()` throwing is the fail-closed backstop. A value with no fixed format, such as a search term, goes in `search`. Why each part holds is in [references/base-path.md](references/base-path.md).
 
 ```ts
 // src/shared/lib/route.ts
-import { build, trailingSlash } from "astro:config/client";
+import { trailingSlash } from "astro:config/client";
 
-// A placeholder origin: only the path and query leave this module.
-const baseUrl = new URL(import.meta.env.BASE_URL, "http://base.invalid");
-// "./" resolves to the directory URL, which equals baseUrl only when BASE_URL ends in "/".
-if (new URL("./", baseUrl).pathname !== baseUrl.pathname) {
-  throw new Error('route() needs BASE_URL to end in "/": set trailingSlash: "always" when base is not "/"');
+// SKILL.md (Navigation): "always" or "never", chosen by the project; Astro's default "ignore" is refused.
+if (trailingSlash !== "always" && trailingSlash !== "never") {
+  throw new Error('route() needs trailingSlash: "always" or "never" in astro.config');
 }
-// Astro's own rule for its paths (shouldAppendForwardSlash).
-const appendSlash =
-  trailingSlash === "always" || (trailingSlash === "ignore" && build.format === "directory");
+// A placeholder origin: only the path and query leave this module.
+const ROOT = "http://base.invalid/";
 // One path segment with no URL syntax: rules out "", ".", "..", "/", "\", "%", "?", "#", ":", and whitespace.
 const SEGMENT = /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/;
+
+function assertSegment(segment: string): void {
+  // typeof first: test() would read undefined as "undefined", while join() writes it as "".
+  if (typeof segment !== "string" || !SEGMENT.test(segment)) {
+    throw new TypeError(`Not a path segment: ${JSON.stringify(segment)}`);
+  }
+}
+
+// base's own segments, read from the parsed URL: "/" gives [], "/docs" and "/docs/" give ["docs"].
+const baseSegments = new URL(import.meta.env.BASE_URL, ROOT).pathname.split("/").filter((s) => s !== "");
+baseSegments.forEach(assertSegment);
 
 /** Builds a path under base: route(["items", id]), route([]) for the root, { file: true } for rss.xml. */
 export function route(
   segments: readonly string[],
   options: { search?: ConstructorParameters<typeof URLSearchParams>[0]; file?: boolean } = {},
 ): string {
-  for (const segment of segments) {
-    // typeof first: test() would read undefined as "undefined", while join() writes it as "".
-    if (typeof segment !== "string" || !SEGMENT.test(segment)) {
-      throw new TypeError(`Not a path segment: ${JSON.stringify(segment)}`);
-    }
-  }
-  const parts = segments.length > 0 && appendSlash && !options.file ? [...segments, ""] : segments;
-  const url = new URL(parts.join("/"), baseUrl);
+  segments.forEach(assertSegment);
+  if (options.file && segments.length === 0) throw new TypeError("A file target needs a file name");
+  const parts = [...baseSegments, ...segments];
+  // Under "always" a page and the root end in "/"; a file (rss.xml) never does.
+  if (trailingSlash === "always" && !options.file && parts.length > 0) parts.push("");
+  const url = new URL(parts.join("/"), ROOT);
   if (options.search !== undefined) url.search = new URLSearchParams(options.search).toString();
   return url.pathname + url.search;
+}
+
+// The root target is base itself, in the form Astro gave it.
+if (route([]) !== import.meta.env.BASE_URL) {
+  throw new Error(`route() cannot reproduce base ${JSON.stringify(import.meta.env.BASE_URL)}`);
 }
 ```
 
