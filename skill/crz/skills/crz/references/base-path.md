@@ -44,17 +44,25 @@ export function route(
   segments.forEach(assertSegment);
   if (options.file && segments.length === 0) throw new TypeError("A file target needs a file name");
   const { hash } = options;
-  // An element id without "#". typeof first: an untyped caller's null or number would become "#null" or "#5"; "" would drop the fragment.
-  if (hash !== undefined && (typeof hash !== "string" || hash === "" || hash.startsWith("#"))) {
-    throw new TypeError(`Not an element id: ${JSON.stringify(hash)}`);
+  let fragment: string | undefined;
+  if (hash !== undefined) {
+    const notId = new TypeError(`Not an element id: ${JSON.stringify(hash)}`);
+    // An element id without "#". typeof first: an untyped caller's null or number would become "#null" or "#5"; "" would drop the fragment.
+    if (typeof hash !== "string" || hash === "" || hash.startsWith("#")) throw notId;
+    // The setter alone drops tabs and newlines and leaves ":~:" as is; escaped, the fragment is printable ASCII and decodes to the id.
+    // A lone surrogate has no UTF-8 form: encodeURIComponent's URIError becomes the same TypeError as other bad input.
+    try {
+      fragment = encodeURIComponent(hash);
+    } catch {
+      throw notId;
+    }
   }
   const parts = [...baseSegments, ...segments];
   // Under "always" a page and the root end in "/"; a file (rss.xml) never does.
   if (trailingSlash === "always" && !options.file && parts.length > 0) parts.push("");
   const url = new URL(parts.join("/"), ROOT);
   if (options.search !== undefined) url.search = new URLSearchParams(options.search).toString();
-  // The setter alone drops tabs and newlines and leaves ":~:" as is; escaped, the fragment is printable ASCII and decodes to the id.
-  if (hash !== undefined) url.hash = encodeURIComponent(hash);
+  if (fragment !== undefined) url.hash = fragment;
   return url.pathname + url.search + url.hash;
 }
 
@@ -72,7 +80,7 @@ Why the parts of `route()` hold:
 * `route.ts` imports `astro:config/client`, which only Astro's Vite setup resolves: a module that also runs outside it, such as a pure React view rendered by Storybook or by a Vitest config not built with Astro's `getViteConfig()`, cannot import `route.ts` and receives its targets as props
 * Segments, not a path string: resolution interprets `..`, `%2e%2e`, `\`, a leading `/`, `//host`, and `scheme:`, so a value spliced into a path string can move the target off its route (an id of `..` turns `items/${id}/` into the root) or, as `..//evil.com` with `base: "/"`, return `//evil.com/`, which a browser follows as a redirect to another host. `route()` accepts only segments matching an allowlist of letters, digits, `-`, `_`, and `.` not in first position, so none of these can be formed, and the check runs in the helper instead of depending on each call site. A denylist of bad values is not enough: the URL parser also treats percent-encoded dots as dot segments and strips tabs and newlines
 * Validate at the entry as well: Astro decodes the incoming path with `decodeURI` repeatedly, so `Astro.params` can hold `..` (from `%252e%252e`), and a value with `%` does not round-trip through a path. Checking the value's format where it enters answers "is this a valid id" with a 400 or 404; `route()` throwing marks a programmer error. A value with no fixed format, such as a search term, goes in the query through `searchParams`, where no value can change the path. A project with non-ASCII slugs or a segment such as `.well-known` widens `SEGMENT` deliberately
-* The fragment takes an element id, not an encoded fragment, and has no allowlist: the URL parser reads everything after `#` as fragment, so no value can change the path, query, or host. The setter alone does not keep every id: it drops tabs and newlines and a leading `#`, and leaves `:~:` as is, so a value could turn into a text directive. `route()` therefore escapes the id with `encodeURIComponent`, as `searchParams` escapes a query value: the fragment is printable ASCII, so none can split the `Location` header, and it decodes to the id. The browser looks for an element whose id is the fragment as written and then for the decoded one (HTML: "select the indicated part"), so the id is found, a non-ASCII heading id included, unless another element on the page has the escaped form itself as its id (`100%25` beside `100%`). `""` (no fragment) and a leading `#` (an id named `#install`) are caller mistakes and throw. A media fragment such as a PDF's `page=2` is not an element id: `=` would be escaped
+* The fragment takes an element id, not an encoded fragment, and has no allowlist: the URL parser reads everything after `#` as fragment, so no value can change the path, query, or host. The setter alone does not keep every id: it drops tabs and newlines and a leading `#`, and leaves `:~:` as is, so a value could turn into a text directive. `route()` therefore escapes the id with `encodeURIComponent`, as `searchParams` escapes a query value: the fragment is printable ASCII, so none can split the `Location` header, and it decodes to the id. The browser looks for an element whose id is the fragment as written and then for the decoded one (HTML: "select the indicated part"), so the id is found, a non-ASCII heading id included, unless another element on the page has the escaped form itself as its id (`100%25` beside `100%`). `""` (no fragment), a leading `#` (an id named `#install`), and a lone surrogate (no UTF-8 form) are caller mistakes and throw a `TypeError`, like a bad segment. A media fragment such as a PDF's `page=2` is not an element id: `=` would be escaped
 * A redirect whose `Location` carries a fragment lands on it; one without a fragment keeps the fragment of the URL the browser requested (RFC 9110, 10.2.2). The server never sees a fragment, so middleware cannot read one or carry it through a login redirect
 * `action={actions.createItem}` renders as a query-only target (`?_action=...`), and an island's `actions.*()` call builds its URL from `BASE_URL`, so neither goes through `route()`
 
