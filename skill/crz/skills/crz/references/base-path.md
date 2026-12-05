@@ -41,7 +41,8 @@ export function route(
   segments: readonly string[],
   options: { search?: ConstructorParameters<typeof URLSearchParams>[0]; hash?: string; file?: boolean } = {},
 ): string {
-  segments.forEach(assertSegment);
+  // for...of, not forEach: forEach skips the holes of a sparse array, which join() writes as "".
+  for (const segment of segments) assertSegment(segment);
   if (options.file && segments.length === 0) throw new TypeError("A file target needs a file name");
   const { hash } = options;
   let fragment: string | undefined;
@@ -89,7 +90,7 @@ Why the parts of `route()` hold:
 SKILL.md (Navigation) requires one of the two and leaves the choice to the project; `route()` throws at import under the default `"ignore"`. Astro's config schema checks nothing about it.
 
 * Why not `"ignore"`: every page matches with and without `/`, with no redirect, and `context.url.pathname` differs between the two; Astro's own links disagree (with `build.format: "directory"` the route generator for paginate and config redirects adds no `/` while `getActionPath()` does); and `BASE_URL` keeps `base` as typed. Under `"always"` all of Astro's links end in `/`, under `"never"` none do
-* Astro pairs `"always"` with `build.format: "directory"` and `"never"` with `"file"` so dev and the build agree. Under `"file"`, `Astro.url.pathname` of a prerendered page carries `.html` at build (`/docs/login.html`, the root `/docs/index.html`) while dev shows `/docs/login`, so on a prerendered page a target is built with `route()`, not from `Astro.url.pathname`. The Vercel adapter forces `"directory"`, so a Vercel project on `"never"` uses `"never"` with `"directory"`, which needs a host that serves a directory index without the `/`; default Netlify (Pretty URLs) and default Cloudflare (`auto-trailing-slash`) redirect to the `/` form instead
+* Astro's docs suggest, without requiring it, `"always"` with `build.format: "directory"` and `"never"` with `"file"`, so dev and the build agree; a new project follows that, and an existing project on another combination keeps it, since `build.format` decides the output files (`login/index.html` or `login.html`). Under `"file"`, `Astro.url.pathname` of a prerendered page carries `.html` at build (`/docs/login.html`, the root `/docs/index.html`) while dev shows `/docs/login`, so on a prerendered page a target is built with `route()`, not from `Astro.url.pathname`. The Vercel adapter forces `"directory"`, so a Vercel project on `"never"` uses `"never"` with `"directory"`, which needs a host that serves a directory index without the `/`; default Netlify (Pretty URLs) and default Cloudflare (`auto-trailing-slash`) redirect to the `/` form instead
 * Framework routes (`/_actions/`, `/_server-islands/`, `/_image`) follow the setting on their own, and `context.routePattern` never carries a trailing `/`, so middleware allowlists do not change
 
 ## Trailing `/` on Targets
