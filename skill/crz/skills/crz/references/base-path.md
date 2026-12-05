@@ -10,33 +10,22 @@ Whether that breaks depends on where it runs: the dev server and a reverse proxy
 
 ## Building a Target
 
-`withBase()` and where it lives are in SKILL.md (Navigation). Why its parts hold:
+`withBase()` and where it lives are in SKILL.md (Navigation). Astro's guidance is that every internal URL carries `base` as a prefix, read from `import.meta.env.BASE_URL`; Astro has no helper that joins the two, and its own URL examples build with `new URL(path, Astro.url)`. Why the parts of `withBase()` hold:
 
-* `base` (the same value as `import.meta.env.BASE_URL`) ends in `/` under `trailingSlash: "always"` and does not under `"never"`, whatever `base` was written as; under `"ignore"` it can be either. `withBase()` strips it once and adds the trailing `/` itself, so no caller joins `base` and a path or decides the trailing `/`. The root is `base` as is: with `base: "/docs/"` the dev server answers `/docs` with a 404, while production on-demand routes accept it, so a stripped root would break only in dev
-* The trailing `/` goes on the pathname, before `?` or `#`, so a query or fragment is kept as given
-* A last segment with an extension (`/rss.xml`, `/favicon.svg`) names a file and never gets a trailing `/`. A page whose last segment contains a dot (`/releases/v1.2`, a slug such as `john.doe`) keeps `trailingSlash`, but Astro neither redirects nor shows the dev warning for a path with an extension: under `"always"` the form without `/` is a 404. Write such a target with the trailing `/` (`withBase("/releases/v1.2/")`), which `withBase()` keeps wherever the target ends in `/`
+* A relative reference resolved against a URL whose path ends in `/` stays under that path: `new URL("login/", "http://x/docs/")` is `/docs/login/`. Against `/docs` the last segment is replaced and `base` is lost (`/login/`), so `withBase()` needs `BASE_URL` to end in `/`, and throws at import when it does not
+* `BASE_URL` follows `trailingSlash`, whatever `base` was written as: under `"always"` it ends in `/`, under `"never"` it does not; under the default `"ignore"` it keeps `base` as written. So a project with a non-root `base` sets `trailingSlash: "always"` with the default `build.format: "directory"` — the pairing Astro recommends so dev and the build agree — and `withBase()` works under it. With `base: "/"` `BASE_URL` is `/` under every setting
+* The path is written without a leading `/`: `/login` is resolved from the origin and drops `base`
+* Only the path, query, and fragment are returned. `Astro.url` is a localhost URL in dev, and for a prerendered page without `site`, and a proxy can give the app an internal host; the origin only anchors the resolution
+* The query goes through `searchParams`, and a dynamic segment through `encodeURIComponent()`, which escapes `/`, `?`, `#`, and `:` but leaves a value that is exactly `.` or `..` as is: resolution collapses it (`items/../` becomes the root), so the caller rejects such a value
 * `action={actions.createItem}` renders as a query-only target (`?_action=...`), and an island's `actions.*()` call builds its URL from `BASE_URL`, so neither goes through `withBase()`
 
-## Combinations with `trailingSlash` and `build.format`
+## Trailing `/` on Targets
 
-`trailingSlash` decides which form of a URL Astro's router matches, and `build.format` decides which form a prerendered page is written as. `withBase()` follows the form Astro's own paths take:
+Under `trailingSlash: "always"`, and under `"ignore"` with `build.format: "directory"`, a page target ends in `/` (`login/`, `items/`, the root `""`), and a target that names a file does not (`rss.xml`, `favicon.svg`): Astro matches an endpoint with an extension only without `/`. Under `"never"`, which keeps `BASE_URL` ending in `/` only with `base: "/"`, a page target has no `/` (`login`), since `"never"` matches only that form.
 
-| `trailingSlash` | `build.format`          | `base` (`/docs` or `/docs/` written) | `withBase("/login")` | `withBase("/items?page=2")` | `withBase("/rss.xml")` | `withBase("/")` |
-| --------------- | ----------------------- | ------------------------------------ | -------------------- | --------------------------- | ---------------------- | --------------- |
-| `"always"`      | any                     | `/docs/`                             | `/docs/login/`       | `/docs/items/?page=2`       | `/docs/rss.xml`        | `/docs/`        |
-| `"never"`       | any                     | `/docs`                              | `/docs/login`        | `/docs/items?page=2`        | `/docs/rss.xml`        | `/docs`         |
-| `"ignore"`      | `"directory"` (default) | as written                           | `/docs/login/`       | `/docs/items/?page=2`       | `/docs/rss.xml`        | as written      |
-| `"ignore"`      | `"file"`, `"preserve"`  | as written                           | `/docs/login`        | `/docs/items?page=2`        | `/docs/rss.xml`        | as written      |
-
-With `base: "/"` the prefix is empty: `withBase("/login")` is `/login/` or `/login` by the same rows, and `withBase("/")` is `/` in every row.
-
-Why the trailing `/` must match:
-
-* `"always"` and `"never"` match only their own form. In production a GET to an on-demand page in the other form is redirected with a 301 (a 308 for other methods), so a form `action` or `fetch` target in the wrong form costs a redirect, and in dev it shows a warning page instead of the route
-* `"ignore"` matches both forms, but a prerendered page exists only in the form `build.format` writes (`login/index.html` under `"directory"`, `login.html` under `"file"`), and the host decides how the other form is answered. Under `"preserve"` the form follows the source file — `login.astro` becomes `login.html`, `login/index.astro` becomes `login/index.html` — and `withBase()` uses the form without `/`, so a prerendered page from an `index.astro` other than the root is the exception that depends on the host
-* Trailing slashes on prerendered pages are handled by the host under every setting and may not follow `trailingSlash`. Set `trailingSlash: "always"` with `build.format: "directory"` and `"never"` with `"file"`, so that dev, the build, and the host agree on one form
-
-Changing `trailingSlash` or `build.format` changes every target at once through `withBase()`; a target written by hand instead keeps the old form.
+* `"always"` matches only the form with `/`. In production a GET to an on-demand page without it is redirected with a 301 (a 308 for other methods), so a form `action` or `fetch` target without `/` costs a redirect, and in dev it shows a warning page instead of the route
+* A page whose last segment contains a dot (`releases/v1.2/`, a slug such as `john.doe`) still needs the `/`: Astro neither redirects nor shows the dev warning for a path with an extension, so the form without `/` is a 404
+* Trailing slashes on prerendered pages are handled by the host and may not follow `trailingSlash`; `build.format: "directory"` writes them as `login/index.html`, the form the targets use
 
 ## The Incoming Side
 
