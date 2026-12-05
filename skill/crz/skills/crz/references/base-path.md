@@ -10,11 +10,66 @@ Whether that breaks depends on where it runs: the dev server and a reverse proxy
 
 ## Building a Target
 
-`route()` and where it lives are in SKILL.md (Navigation). Astro's guidance is that every internal URL carries `base` as a prefix, read from `import.meta.env.BASE_URL`. Astro has no general route builder (`getRelativeLocaleUrl` needs `i18n` and adds a locale, `getActionPath()` covers only Actions), and does not prescribe how to join; using the URL API is this skill's rule. Why the parts of `route()` hold:
+How `route()` is called, and from where, is in SKILL.md (Navigation). Astro's guidance is that every internal URL carries `base` as a prefix, read from `import.meta.env.BASE_URL`. Astro has no general route builder (`getRelativeLocaleUrl` needs `i18n` and adds a locale, `getActionPath()` covers only Actions), and does not prescribe how to join; using the URL API is this skill's rule.
+
+```ts
+// src/shared/lib/route.ts
+import { trailingSlash } from "astro:config/client";
+
+// SKILL.md (Navigation): "always" or "never", chosen by the project; Astro's default "ignore" is refused.
+if (trailingSlash !== "always" && trailingSlash !== "never") {
+  throw new Error('route() needs trailingSlash: "always" or "never" in astro.config');
+}
+// A placeholder origin: only the path, query, and fragment leave this module.
+const ROOT = "http://base.invalid/";
+// One path segment with no URL syntax: rules out "", ".", "..", "/", "\", "%", "?", "#", ":", and whitespace.
+const SEGMENT = /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/;
+
+function assertSegment(segment: string): void {
+  // typeof first: test() would read undefined as "undefined", while join() writes it as "".
+  if (typeof segment !== "string" || !SEGMENT.test(segment)) {
+    throw new TypeError(`Not a path segment: ${JSON.stringify(segment)}`);
+  }
+}
+
+// base's own segments, read from the parsed URL: "/" gives [], "/docs" and "/docs/" give ["docs"].
+const baseSegments = new URL(import.meta.env.BASE_URL, ROOT).pathname.split("/").filter((s) => s !== "");
+baseSegments.forEach(assertSegment);
+
+/** Builds a path under base: route(["items", id]), route([]) for the root, { file: true } for rss.xml, { hash: "install" } for an element id. */
+export function route(
+  segments: readonly string[],
+  options: { search?: ConstructorParameters<typeof URLSearchParams>[0]; hash?: string; file?: boolean } = {},
+): string {
+  segments.forEach(assertSegment);
+  if (options.file && segments.length === 0) throw new TypeError("A file target needs a file name");
+  const { hash } = options;
+  // An element id without "#". typeof first: an untyped caller's null or number would become "#null" or "#5"; "" would drop the fragment.
+  if (hash !== undefined && (typeof hash !== "string" || hash === "" || hash.startsWith("#"))) {
+    throw new TypeError(`Not an element id: ${JSON.stringify(hash)}`);
+  }
+  const parts = [...baseSegments, ...segments];
+  // Under "always" a page and the root end in "/"; a file (rss.xml) never does.
+  if (trailingSlash === "always" && !options.file && parts.length > 0) parts.push("");
+  const url = new URL(parts.join("/"), ROOT);
+  if (options.search !== undefined) url.search = new URLSearchParams(options.search).toString();
+  // The setter alone drops tabs and newlines and leaves ":~:" as is; escaped, the fragment is printable ASCII and decodes to the id.
+  if (hash !== undefined) url.hash = encodeURIComponent(hash);
+  return url.pathname + url.search + url.hash;
+}
+
+// The root target is base itself, in the form Astro gave it.
+if (route([]) !== import.meta.env.BASE_URL) {
+  throw new Error(`route() cannot reproduce base ${JSON.stringify(import.meta.env.BASE_URL)}`);
+}
+```
+
+Why the parts of `route()` hold:
 
 * `BASE_URL` follows `trailingSlash`, whatever `base` was written as: `"always"` adds the trailing `/` (`/docs/`), `"never"` removes it (`/docs`, which is also the root target), and `"ignore"` keeps `base` as typed. Resolving a relative reference against `/docs` would replace its last segment and lose `base` (`new URL("login", "http://x/docs")` is `/login`), so `route()` does not resolve against `BASE_URL`: it reads `base`'s own segments from the parsed URL (`/docs` and `/docs/` both give `docs`), puts them before the caller's, and resolves the whole path against the placeholder origin's root. The result is the same under both settings except for the trailing `/`
 * `base`'s segments pass the same allowlist as the caller's, so none can parse as a scheme or host when joined, and `route([])` must reproduce `BASE_URL` exactly; a `base` outside the allowlist (`/~user`, non-ASCII) throws at import, and widening `SEGMENT` for it widens call-site segments too
 * The origin is a placeholder and only the path, query, and fragment are returned: the origin never changes the path, and the localhost origin `Astro.url` has in dev, or an internal host behind a proxy, cannot reach a `Location`. With no current URL to pass, an island calls `route()` during its server render as well as in the browser
+* `route.ts` imports `astro:config/client`, which only Astro's Vite setup resolves: a module that also runs outside it, such as a pure React view rendered by Storybook or by a Vitest config not built with Astro's `getViteConfig()`, cannot import `route.ts` and receives its targets as props
 * Segments, not a path string: resolution interprets `..`, `%2e%2e`, `\`, a leading `/`, `//host`, and `scheme:`, so a value spliced into a path string can move the target off its route (an id of `..` turns `items/${id}/` into the root) or, as `..//evil.com` with `base: "/"`, return `//evil.com/`, which a browser follows as a redirect to another host. `route()` accepts only segments matching an allowlist of letters, digits, `-`, `_`, and `.` not in first position, so none of these can be formed, and the check runs in the helper instead of depending on each call site. A denylist of bad values is not enough: the URL parser also treats percent-encoded dots as dot segments and strips tabs and newlines
 * Validate at the entry as well: Astro decodes the incoming path with `decodeURI` repeatedly, so `Astro.params` can hold `..` (from `%252e%252e`), and a value with `%` does not round-trip through a path. Checking the value's format where it enters answers "is this a valid id" with a 400 or 404; `route()` throwing marks a programmer error. A value with no fixed format, such as a search term, goes in the query through `searchParams`, where no value can change the path. A project with non-ASCII slugs or a segment such as `.well-known` widens `SEGMENT` deliberately
 * The fragment takes an element id, not an encoded fragment, and has no allowlist: the URL parser reads everything after `#` as fragment, so no value can change the path, query, or host. The setter alone does not keep every id: it drops tabs and newlines and a leading `#`, and leaves `:~:` as is, so a value could turn into a text directive. `route()` therefore escapes the id with `encodeURIComponent`, as `searchParams` escapes a query value: the fragment is printable ASCII, so none can split the `Location` header, and it decodes to the id. The browser looks for an element whose id is the fragment as written and then for the decoded one (HTML: "select the indicated part"), so the id is found, a non-ASCII heading id included, unless another element on the page has the escaped form itself as its id (`100%25` beside `100%`). `""` (no fragment) and a leading `#` (an id named `#install`) are caller mistakes and throw. A media fragment such as a PDF's `page=2` is not an element id: `=` would be escaped
