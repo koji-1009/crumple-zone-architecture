@@ -413,26 +413,41 @@ Middleware (`src/middleware.ts`, on-demand projects) holds a cache policy (the `
 
 Do not add `<ClientRouter />` — it converts the MPA into an SPA at runtime, reintroducing the client-side routing layer this architecture minimizes. Whether to animate the change between pages is the project's decision, not this skill's: do not add one unasked. A project that wants it uses the browser's cross-document view transitions (`@view-transition { navigation: auto; }`), not `<ClientRouter />`.
 
-Build every target written as a literal path from the site root with `withBase()` from `src/shared/lib/with-base.ts`, whatever `base` is today: `withBase("login/", Astro.url)`, `withBase("items/", Astro.url, { page: "2" })`, `withBase("", Astro.url)` for the root. The examples in this skill write root paths (`/login`, `Astro.redirect("/items")`) for brevity, which holds only while `base` is `/`, and a hard-coded root target can pass in production and break only behind a proxy or in dev. A path taken from `Astro.url`, `context.url`, or `getActionPath()` already carries `base` and is used as is, and targets that keep the current page's path stay as they are (a form without `action`, `action="?"`, `action={actions.createItem}`, an island's `actions.*()` call).
+Build every target written as a literal path from the site root with `route()` from `src/shared/lib/route.ts`, whatever `base` is today: `route(["login"])`, `route(["items", item.id])`, `route(["items"], { search: { page: "2" } })`, `route([])` for the root, `route(["rss.xml"], { file: true })` for a file. The examples in this skill write root paths (`/login`, `Astro.redirect("/items")`) for brevity, which holds only while `base` is `/`, and a hard-coded root target can pass in production and break only behind a proxy or in dev. A path taken from `Astro.url`, `context.url`, or `getActionPath()` already carries `base` and is used as is, and targets that keep the current page's path stay as they are (a form without `action`, `action="?"`, `action={actions.createItem}`, an island's `actions.*()` call).
 
-`withBase()` never edits the URL as a string: it resolves the path as a relative reference against `import.meta.env.BASE_URL` with the URL API, sets the query through `searchParams`, and returns the path without the origin, so the localhost origin `Astro.url` has in dev, or behind a proxy, never reaches a `Location` or an `href`. The second argument is the current URL: `Astro.url` in a page, `context.url` in middleware, Actions, and endpoints, `location.href` in an island's event handler. An island is rendered on the server first, where `location` does not exist, so a target it renders (an `href`) is built in the page with `Astro.url` and passed as a prop. The path is written relative to `base` (no leading `/`), and a dynamic segment goes through `encodeURIComponent()` (`` `items/${encodeURIComponent(id)}/` ``). The target ends in `/` where Astro's own paths do — under `trailingSlash: "always"`, or `"ignore"` with `build.format: "directory"` — except one that names a file (`rss.xml`); under `"never"`, possible only with `base: "/"`, a page target has no `/`. Why each part holds, and the settings it needs, are in [references/base-path.md](references/base-path.md).
+`route()` takes the path as segments, never as a path string, and checks each one against an allowlist of characters with no meaning in a URL, so no value can add a `/`, a dot segment, or a host, and the check is in the helper rather than left to each call site. It resolves the segments against `import.meta.env.BASE_URL` with the URL API, sets the query through `searchParams`, and adds the trailing `/` by Astro's own rule from `astro:config/client` (Astro 5.7+). It takes no current URL and returns only the path and query, so the same call works in frontmatter, middleware, endpoints, and an island wrapper, which is rendered on the server first. An Action has no `redirect`: it returns the id, and the page or island wrapper builds the target. `route.ts` imports an `astro:` module, which only Astro's Vite setup resolves, so it is called from pages, middleware, endpoints, and island wrappers, and a pure React view receives the target as a prop. A dynamic segment's format is also checked where it enters the system — Action input, `Astro.params`, a backend response — so a bad value becomes a 400 or 404 there; `route()` throwing is the fail-closed backstop. A value with no fixed format, such as a search term, goes in `search`. Why each part holds is in [references/base-path.md](references/base-path.md).
 
 ```ts
-// src/shared/lib/with-base.ts
-// Resolving against BASE_URL keeps base only when BASE_URL ends in "/" (see references/base-path.md).
-if (!import.meta.env.BASE_URL.endsWith("/")) {
-  throw new Error('withBase() needs BASE_URL to end in "/": set trailingSlash: "always"');
-}
+// src/shared/lib/route.ts
+import { build, trailingSlash } from "astro:config/client";
 
-/** Resolves a path relative to base ("login/", "items/", "" for the root) and returns it without the origin. */
-export function withBase(
-  path: string,
-  current: URL | string,
-  search?: ConstructorParameters<typeof URLSearchParams>[0],
+// A placeholder origin: only the path and query leave this module.
+const baseUrl = new URL(import.meta.env.BASE_URL, "http://base.invalid");
+// "./" resolves to the directory URL, which equals baseUrl only when BASE_URL ends in "/".
+if (new URL("./", baseUrl).pathname !== baseUrl.pathname) {
+  throw new Error('route() needs BASE_URL to end in "/": set trailingSlash: "always" when base is not "/"');
+}
+// Astro's own rule for its paths (shouldAppendForwardSlash).
+const appendSlash =
+  trailingSlash === "always" || (trailingSlash === "ignore" && build.format === "directory");
+// One path segment with no URL syntax: rules out "", ".", "..", "/", "\", "%", "?", "#", ":", and whitespace.
+const SEGMENT = /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/;
+
+/** Builds a path under base: route(["items", id]), route([]) for the root, { file: true } for rss.xml. */
+export function route(
+  segments: readonly string[],
+  options: { search?: ConstructorParameters<typeof URLSearchParams>[0]; file?: boolean } = {},
 ): string {
-  const target = new URL(path, new URL(import.meta.env.BASE_URL, current));
-  if (search !== undefined) target.search = new URLSearchParams(search).toString();
-  return target.pathname + target.search + target.hash;
+  for (const segment of segments) {
+    // typeof first: test() would read undefined as "undefined", while join() writes it as "".
+    if (typeof segment !== "string" || !SEGMENT.test(segment)) {
+      throw new TypeError(`Not a path segment: ${JSON.stringify(segment)}`);
+    }
+  }
+  const parts = segments.length > 0 && appendSlash && !options.file ? [...segments, ""] : segments;
+  const url = new URL(parts.join("/"), baseUrl);
+  if (options.search !== undefined) url.search = new URLSearchParams(options.search).toString();
+  return url.pathname + url.search;
 }
 ```
 
