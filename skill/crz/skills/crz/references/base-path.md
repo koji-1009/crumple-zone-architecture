@@ -16,12 +16,12 @@ How `route()` is called, and from where, is in SKILL.md (Navigation). Astro's gu
 // src/shared/lib/route.ts (trailingSlash: "always")
 
 // Allowlists. A segment or query key is one path segment, never "." or "..": no "/", "\", "%", ":", or leading ".".
-// An element id is what Astro's heading ids (github-slugger) hold: letters and digits of any script, "-", "_".
+// An element id is what Astro's heading ids (github-slugger) hold: letters, marks, digits, connector punctuation ("_", "＿"), "-".
 // It excludes ":" and "~", which the hash setter keeps, so no id forms a ":~:" text directive.
 const SEGMENT = /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/;
-const ID = /^[\p{L}\p{M}\p{N}_-]+$/u;
+const ID = /^[\p{L}\p{M}\p{N}\p{Pc}-]+$/u;
 
-// Returns the string it tested: test() reads null as "null", which join() would write as "".
+// Returns the string it tested: exec() reads null as "null", which join() would write as "".
 function allow(pattern: RegExp, value: string): string {
   const match = pattern.exec(value);
   if (match === null) throw new TypeError(`Not allowed in a target: ${JSON.stringify(value)}`);
@@ -48,10 +48,12 @@ export function route(
 }
 ```
 
-A project under `"always"` that links a file endpoint (`rss.xml`), which Astro matches only without `/`, adds a function for it beside `route()`:
+A project under `"always"` that links a file endpoint (`rss.xml`, `blog/rss.xml`), which Astro matches only without `/`, adds a function for it beside `route()`:
 
 ```ts
-export const file = (name: string): string => new URL(allow(SEGMENT, name), BASE).pathname;
+/** file(["rss.xml"]), file(["blog", "rss.xml"]) */
+export const file = (segments: readonly string[]): string =>
+  new URL(Array.from(segments, (segment) => allow(SEGMENT, segment)).join("/"), BASE).pathname;
 ```
 
 Under `"never"`, no target ends in `/`, so `route()` builds a file target too, and `BASE_URL` has no trailing `/` except at the root:
@@ -79,8 +81,8 @@ Why the parts of `route()` hold:
 * `route.ts` reads `import.meta.env.BASE_URL`, which carries Astro's `base` only under Astro's Vite setup; elsewhere Vite sets it to its own `base` (`/` by default). A module that also runs outside that setup, such as a pure React view rendered by Storybook or by a Vitest config not built with Astro's `getViteConfig()`, does not import `route.ts` and receives its targets as props
 * Segments, not a path string: resolution interprets `..`, `%2e%2e`, `\`, a leading `/`, `//host`, and `scheme:`, so a value spliced into a path string can move the target off its route (an id of `..` turns `items/${id}/` into the root) or, as `..//evil.com` with `base: "/"`, return `//evil.com/`, which a browser follows as a redirect to another host. `route()` accepts only segments matching an allowlist of letters, digits, `-`, `_`, and `.` not in first position, so none of these can be formed, and the check runs in the helper instead of depending on each call site. A denylist of bad values is not enough: the URL parser also treats percent-encoded dots as dot segments and strips tabs and newlines
 * Validate at the entry as well: Astro decodes the incoming path with `decodeURI` repeatedly, so `Astro.params` can hold `..` (from `%252e%252e`), and a value with `%` does not round-trip through a path. Checking the value's format where it enters answers "is this a valid id" with a 400 or 404; `route()` throwing marks a programmer error. A project with non-ASCII slugs or a segment such as `.well-known` widens `SEGMENT` deliberately, and the widened pattern still rejects `""`, `.`, `..`, `/`, `\`, `%`, and `:`
-* A query value is any text, a search term included: `searchParams` escapes it, so it cannot add a parameter or reach the path. Query keys pass `SEGMENT`; a project whose filters repeat a key (`tag=a&tag=b`) lets `search` take an array for it. The element id passes `ID`, the characters of Astro's heading ids (github-slugger keeps letters and digits of any script, so `## インストール手順` gets the id `インストール手順`): the `hash` setter does not escape like `searchParams` and keeps `:~:`, which starts a text directive, so the allowlist leaves out `:` and `~`. A non-ASCII id is percent-encoded by the setter, and the browser looks for an element whose id is the fragment as written and then for the decoded one (HTML: "select the indicated part"), so the heading is found
-* `allow()` returns the string it tested, and `Array.from` visits the holes of a sparse array. `astro build` does not type-check, so a `null`, an `undefined`, or a hole can arrive through an untyped value. `test()` reads it as `"null"` or `"undefined"` while `join()` writes it as `""`, which would drop a segment or lead the path with `/` and leave `base`; returned as tested, it stays a segment named `null` or `undefined` under `base`
+* A query value is any text, a search term included: `searchParams` escapes it, so it cannot add a parameter or reach the path. Query keys pass `SEGMENT`; a project whose filters repeat a key (`tag=a&tag=b`) lets `search` take an array for it. The element id passes `ID`, the characters of Astro's heading ids (github-slugger keeps letters, marks, digits, and connector punctuation of any script, so `## インストール手順` gets the id `インストール手順`): the `hash` setter does not escape like `searchParams` and keeps `:~:`, which starts a text directive, so the allowlist leaves out `:` and `~`. A non-ASCII id is percent-encoded by the setter, and the browser looks for an element whose id is the fragment as written and then for the decoded one (HTML: "select the indicated part"), so the heading is found
+* `allow()` returns the string it tested, and `Array.from` visits the holes of a sparse array. `astro build` does not type-check, so a `null`, an `undefined`, or a hole can arrive through an untyped value. `exec()` reads it as `"null"` or `"undefined"` while `join()` writes it as `""`, which would drop a segment or lead the path with `/` and leave `base`; returned as tested, it stays a segment named `null` or `undefined` under `base`
 * A redirect whose `Location` carries a fragment lands on it; one without a fragment keeps the fragment of the URL the browser requested (RFC 9110, 10.2.2). The server never sees a fragment, so middleware cannot read one or carry it through a login redirect
 * `action={actions.createItem}` renders as a query-only target (`?_action=...`), and an island's `actions.*()` call builds its URL from `BASE_URL`, so neither goes through `route()`
 
