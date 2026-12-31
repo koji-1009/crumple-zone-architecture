@@ -225,7 +225,7 @@ Rules:
 * A component's `<script>` runs once per page even when the component renders N times. Wire with `querySelectorAll` or `data-*` lookups and per-element listeners — never assume a single instance
 * Pass server values to a script through `data-*` attributes on the element it drives and read them from its `dataset` — the value stays declared in markup, each instance carries its own, and the script stays bundled
 * The moment a behavior needs local state, it becomes an island (see decision test) — split the markup, not the script
-* [starbind](https://github.com/koji-1009/starbind) is the recommended Astro integration for binding by `id`: it types a component's elements for its `<script>` from the template, and its `starbindpage()` checks what `commandfor` and `popovertarget` name, so that a mistake fails a check instead of the page. Recommend it where a project without it writes either; adding it is the project's decision
+* [starbind](https://github.com/koji-1009/starbind) is the recommended Astro integration for binding by `id`: it types a component's elements for its `<script>` from the template, and its `starbindpage()` checks `commandfor` and `popovertarget`. A script out of date with its markup, or a target of the wrong kind, then fails a check instead of the page; an id that does not exist is at most a warning. Recommend it where a project without it writes either; adding it is the project's decision
 
 ## Pages and Data
 

@@ -27,7 +27,7 @@ CRZ is not a set of suggestions — it is a specification checker. Like a compil
 
 Implementation agents exhibit a consistent bias: "I know this, therefore it is already handled." Knowledge and execution are not the same. The Post-Application Review exists to close this gap — execute every check mechanically, in order. Skipping a check because a previous check seemed to cover it allows bias to propagate.
 
-Where a build can check a rule, let it: the check does not depend on an agent remembering the rule. In Astro, [starbind](https://github.com/koji-1009/starbind) does this for bindings by id and for data passed to a script. The skill's rules remain for what the build cannot determine.
+Where a build can check a rule, let it: the check does not depend on an agent remembering the rule. In Astro, [starbind](https://github.com/koji-1009/starbind) does this for bindings by id and for data passed to a script, as far as the build can determine them. The skill's rules remain for the rest.
 
 ## Skill Prompt Authoring
 

@@ -14,7 +14,7 @@ interface Props {
 }
 const { sort } = Astro.props;
 ---
-<form id="item-filter">
+<form id="item-filter" autocomplete="off">
   <label for="item-sort">Sort</label>
   <select id="item-sort" name="sort">
     <option value="newest" selected={sort === "newest"}>Newest</option>
@@ -28,7 +28,7 @@ const { sort } = Astro.props;
 
   const ui = bind(document);
   ui.itemSort.addEventListener("change", () => ui.itemFilter.requestSubmit());
-  addEventListener("pageshow", () => ui.itemFilter.reset()); // on Back, show the URL's sort again
+  addEventListener("pagehide", () => ui.itemFilter.reset()); // Back shows the URL's sort again
 </script>
 ```
 
@@ -38,7 +38,7 @@ const { sort } = Astro.props;
 * A static `id` means the component renders at most once per page. `astro build` fails on an id that certainly renders twice, but does not check one repeated by `.map` or under a run-time condition, nor one on a `<form>`, a `<select>`, or a part of a table, which the browser may drop or merge
 * `T | null` means the element may be absent. Handle it with `?.` or a guard, never with `!`
 * An `SVGElement | MathMLElement` in the type of an HTML element means that markup the build cannot know, such as `{title}` from a prop, comes before it. A null guard does not remove these: change the markup. Write a text that is always present as `{String(title)}`, or give the script and its elements a component of their own
-* A script that depends on a form control's value also handles `pageshow`: when the user goes back, Chromium restores form values after the script has run, and fires no `input` or `change` for it. Reset the form where the URL holds the value, as above; recompute where the display derives from the controls
+* A script that depends on a form control's value also handles Back: the browser restores form values, in Chromium after the script has run, and fires no `input` or `change` for it. Where the display derives from the controls, recompute it on `pageshow`. Where the URL holds the value, keep the old one from coming back, as above: `autocomplete="off"` on the form for a page loaded again, and a reset on `pagehide` for one kept in the back/forward cache. Do not reset on `pageshow`: it also fires on the first load, and wipes what the user has typed by then
 * A frontmatter `return`, such as an auth redirect, makes every element of that template nullable. Keep the guard in the page, and the script with its markup in a section component (Page Structure)
 
 ## Components Rendered N Times
