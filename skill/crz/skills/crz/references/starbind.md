@@ -45,7 +45,7 @@ const { sort } = Astro.props;
 
 starbind does not find the instances: keep the `querySelectorAll` / `data-*` wiring (Script Behavior). An id made from a prop (Declarative Invocation) is bound as a function that returns `T | null`. Use it to reach a further element of the same instance: with ``id={`row-${item.id}`}`` in the markup, `ui.row(el.dataset.itemId ?? "")`.
 
-Write an id that a script reads this way as a template literal in the attribute itself: through a `const` (`id={rowId}`), the reference becomes `ui.rowId(rowId)` and takes the whole id.
+In a component whose script uses such references, write every id made from a prop as a template literal in the `id` attribute itself, also one the script does not read, such as a dialog's. Through a `const` (`id={rowId}`), the reference becomes `ui.rowId(rowId)` and takes the whole id, and its element joins the type of every other such reference, because that id could be any.
 
 ## Script Instead of an Island
 
