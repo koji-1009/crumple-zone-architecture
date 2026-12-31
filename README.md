@@ -63,6 +63,10 @@ codex plugin add crz@crumple-zone-architecture
 
 For Claude Code and Codex, the skills load automatically when the task matches their frontmatter description — crz for Astro implementation, sieve for styling. In Claude Code, `/crz:crz` and `/crz:sieve` invoke them explicitly, which remains the deterministic path. Forgetting to invoke a command is a silent failure; automatic loading turns it into recovery. Each skill is one directory, `skill/crz/skills/<name>/`, packaged in the crz plugin that Claude Code and Codex both read: `SKILL.md` loads when the skill is used, and the files under `references/` load only when a task meets the trigger `SKILL.md` gives for them.
 
+## Recommended Integration
+
+[starbind](https://github.com/koji-1009/starbind) — An Astro integration that gives a component's `<script>` typed references to the elements that have an `id`, generated from the template. When the markup changes, TypeScript reports the script that no longer fits. Its `starbindpage()` reports `commandfor` and `popovertarget` buttons that cannot work, which the browser leaves silent, and its `starbinddata()` reports JSON that a script reads as another type than the template writes. A display derived from form controls can then stay a `<script>` instead of becoming an island. The crz skill works without it; in a project that has it, the skill follows [references/starbind.md](skill/crz/skills/crz/references/starbind.md).
+
 ## License
 
 MIT

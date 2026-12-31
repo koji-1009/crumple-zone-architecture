@@ -18,7 +18,7 @@ The skill prompt gives the agent implementation rules. The architecture and exte
 Implementation and review should be separate agents. A single agent writing and reviewing its own code is subject to confirmation bias — it justifies layers it created. Separation ensures the reviewer evaluates structure from principles, not from implementation momentum.
 
 * Implementation agent reads the crz skill's SKILL.md (and the sieve skill's for styling tasks), reads each file under its `references/` whose trigger the task meets, and writes code
-* Review agent reads architecture.md, extensions.md, and references/api-maturity.md, then evaluates the diff
+* Review agent reads architecture.md, extensions.md, and references/api-maturity.md — and, in a project that uses starbind, the crz skill's references/starbind.md when the diff meets its trigger in SKILL.md — then evaluates the diff
 * Human operator reviews the final diff as the last gate
 
 ## Treating CRZ as a Compiler
@@ -26,6 +26,8 @@ Implementation and review should be separate agents. A single agent writing and 
 CRZ is not a set of suggestions — it is a specification checker. Like a compiler, it does not ask "does this work?" but "does this conform to the specification?" Ignoring a CRZ rule because the code "works right now" is the same structural mistake as ignoring a compiler warning because the tests pass.
 
 Implementation agents exhibit a consistent bias: "I know this, therefore it is already handled." Knowledge and execution are not the same. The Post-Application Review exists to close this gap — execute every check mechanically, in order. Skipping a check because a previous check seemed to cover it allows bias to propagate.
+
+Where a build can check a rule, let it: the check does not depend on an agent remembering the rule. In Astro, [starbind](https://github.com/koji-1009/starbind) does this for bindings by id and for data passed to a script, as far as the build can determine them. The skill's rules remain for the rest.
 
 ## Skill Prompt Authoring
 

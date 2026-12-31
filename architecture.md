@@ -50,6 +50,8 @@ A command also splits the interaction in two. The browser owns the invocation �
 
 The test surface changes in the same shape. Whether the control responds at all stops being something a test has to establish: the binding exists as soon as the markup is parsed, so the assertion needs no readiness condition and no retry. What remains to wait for is the handler's own work, in the smaller set of places that still have one.
 
+A binding by id has one weakness: it fails silently. A control that names a missing or wrong target does nothing, and a script whose element was renamed breaks only when it runs. Because the binding is written in the markup, a build step can check it, and the failure then surfaces before the page is served.
+
 Design criterion: ask "what happens when this element breaks?" and push implementation toward layers with smaller blast radius.
 
 ## 2. Declarative State
@@ -85,6 +87,8 @@ Minimize what enters local state. For form input, there is a choice of which lay
 | Preserve input across navigation     | Evacuate to sessionStorage | Browser-managed canonical source                                              |
 
 A controlled component moves value from the HTML layer to the framework layer — from higher to lower reliability. Do this only when there is a clear reason such as validation or dynamic display.
+
+That reason narrows where the build checks a script's element references against the markup (section 1). A display derived only from the controls' current values — a live total, a check across fields — can then stay a script: the controls keep the values, and the script keeps none. A value that no control holds, or fields added and removed on the client, still need the controlled component.
 
 Consequences:
 
