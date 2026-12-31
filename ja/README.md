@@ -63,6 +63,10 @@ codex plugin add crz@crumple-zone-architecture
 
 Claude Code と Codex では、タスクが frontmatter の description に合致すると自動でロードされる — crz は Astro 実装、sieve はスタイリングで。Claude Code では `/crz:crz` と `/crz:sieve` による明示的な呼び出しも引き続き使える — こちらが決定論的な経路である。コマンドの打ち忘れはサイレント故障だが、自動ロードがそれを回復に変える。各スキルは `skill/crz/skills/<name>/` の1ディレクトリで、Claude Code と Codex が共通で読む crz プラグインにまとめて配置している。`SKILL.md` はスキルの使用時にロードされ、`references/` 以下のファイルは `SKILL.md` が示す条件にタスクが当てはまったときにだけロードされる。
 
+## 推奨するインテグレーション
+
+[starbind](https://github.com/koji-1009/starbind) — コンポーネントの `<script>` に、`id` を持つ要素への型付き参照を提供する Astro インテグレーション。参照はテンプレートから生成されるため、markup を変更すると、合わなくなったスクリプトを TypeScript が報告する。同梱の `starbindpage()` は、ブラウザが何も知らせない `commandfor` / `popovertarget` の動かないボタンを報告し、`starbinddata()` は、テンプレートが書いた型と異なる型でスクリプトが読む JSON を報告する。crz が注意を促すことしかできなかった失敗が、ブラウザではなくビルドで表面化し、フォームの入力要素から導く表示は island にせず `<script>` のままにできる。crz スキルは starbind なしでも使える。導入済みのプロジェクトでは、スキルは [references/starbind.md](../skill/crz/skills/crz/references/starbind.md) に従う。
+
 ## License
 
 MIT
