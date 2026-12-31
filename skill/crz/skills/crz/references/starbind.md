@@ -51,7 +51,7 @@ Write an id that a script reads this way as a template literal in the attribute 
 
 A display derived from form controls while the user edits them (a live total, a preview, a check across fields) is a `<script>` here, not an island. The controls already hold the values, so an island would only keep a second copy, and `bind` has the script's lookups type-checked as a framework's markup is. This narrows two rules of SKILL.md: the island list in Component Decisions (validation, real-time calculations) and the transient state rule in State Placement. It applies while the script:
 
-* takes its elements from `bind`, and looks up by selector only what this file leaves to selectors: the instances of a component rendered N times, and the elements of child components
+* takes its elements from `bind`, with a selector only to find the instances of a component rendered N times. Lookups into child components are not type-checked, so a display that needs them stays under the rules of SKILL.md
 * computes the display anew from the controls' current values and server data: at start, on each event, and on `pageshow`
 * only sets properties of elements the template renders, such as `value`, `textContent`, `hidden`, or `setCustomValidity()`
 
