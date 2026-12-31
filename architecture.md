@@ -50,7 +50,7 @@ A command also splits the interaction in two. The browser owns the invocation â€
 
 The test surface changes in the same shape. Whether the control responds at all stops being something a test has to establish: the binding exists as soon as the markup is parsed, so the assertion needs no readiness condition and no retry. What remains to wait for is the handler's own work, in the smaller set of places that still have one.
 
-A binding by id has one weakness: it fails silently. A control that names a missing or wrong target does nothing, and a script whose element was renamed breaks only when it runs. Because the binding is written in the markup, a build step can check it. Where one does, the failure surfaces before the page is served, and this layer can be trusted with more.
+A binding by id has one weakness: it fails silently. A control that names a missing or wrong target does nothing, and a script whose element was renamed breaks only when it runs. Because the binding is written in the markup, a build step can check it, and the failure then surfaces before the page is served.
 
 Design criterion: ask "what happens when this element breaks?" and push implementation toward layers with smaller blast radius.
 

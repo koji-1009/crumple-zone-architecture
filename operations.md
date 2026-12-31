@@ -18,7 +18,7 @@ The skill prompt gives the agent implementation rules. The architecture and exte
 Implementation and review should be separate agents. A single agent writing and reviewing its own code is subject to confirmation bias — it justifies layers it created. Separation ensures the reviewer evaluates structure from principles, not from implementation momentum.
 
 * Implementation agent reads the crz skill's SKILL.md (and the sieve skill's for styling tasks), reads each file under its `references/` whose trigger the task meets, and writes code
-* Review agent reads architecture.md, extensions.md, and references/api-maturity.md — and, in a project that uses starbind, the crz skill's references/starbind.md — then evaluates the diff
+* Review agent reads architecture.md, extensions.md, and references/api-maturity.md — and, in a project that uses starbind, the crz skill's references/starbind.md when the diff meets its trigger in SKILL.md — then evaluates the diff
 * Human operator reviews the final diff as the last gate
 
 ## Treating CRZ as a Compiler
@@ -27,7 +27,7 @@ CRZ is not a set of suggestions — it is a specification checker. Like a compil
 
 Implementation agents exhibit a consistent bias: "I know this, therefore it is already handled." Knowledge and execution are not the same. The Post-Application Review exists to close this gap — execute every check mechanically, in order. Skipping a check because a previous check seemed to cover it allows bias to propagate.
 
-Where a build can check a rule, let it: the check does not depend on an agent remembering the rule. In Astro, [starbind](https://github.com/koji-1009/starbind) does this for the elements a script reads, the targets of `commandfor` and `popovertarget`, and the JSON passed to a script. The skill's rules remain for what the build cannot determine.
+Where a build can check a rule, let it: the check does not depend on an agent remembering the rule. In Astro, [starbind](https://github.com/koji-1009/starbind) does this for bindings by id and for data passed to a script. The skill's rules remain for what the build cannot determine.
 
 ## Skill Prompt Authoring
 

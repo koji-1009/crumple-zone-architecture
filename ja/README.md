@@ -65,7 +65,7 @@ Claude Code と Codex では、タスクが frontmatter の description に合�
 
 ## 推奨するインテグレーション
 
-[starbind](https://github.com/koji-1009/starbind) — コンポーネントの `<script>` に、`id` を持つ要素への型付き参照を提供する Astro インテグレーション。参照はテンプレートから生成されるため、markup を変更すると、合わなくなったスクリプトを TypeScript が報告する。同梱の `starbindpage()` は、ブラウザが何も知らせない `commandfor` / `popovertarget` の動かないボタンを報告し、`starbinddata()` は、テンプレートが書いた型と異なる型でスクリプトが読む JSON を報告する。crz が注意を促すことしかできなかった失敗が、ブラウザではなくビルドで表面化し、フォームの入力要素から導く表示は island にせず `<script>` のままにできる。crz スキルは starbind なしでも使える。導入済みのプロジェクトでは、スキルは [references/starbind.md](../skill/crz/skills/crz/references/starbind.md) に従う。
+[starbind](https://github.com/koji-1009/starbind) — コンポーネントの `<script>` に、`id` を持つ要素への型付き参照を提供する Astro インテグレーション。参照はテンプレートから生成されるため、markup を変更すると、合わなくなったスクリプトを TypeScript が報告する。同梱の `starbindpage()` は、ブラウザが何も知らせない `commandfor` / `popovertarget` の動かないボタンを報告し、`starbinddata()` は、テンプレートが書いた型と異なる型でスクリプトが読む JSON を報告する。これにより、フォームの入力要素から導く表示は island にせず `<script>` のままにできる。crz スキルは starbind なしでも使える。導入済みのプロジェクトでは、スキルは [references/starbind.md](../skill/crz/skills/crz/references/starbind.md) に従う。
 
 ## License
 
